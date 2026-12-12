@@ -31,8 +31,15 @@ export function serverBuildDevelopment(cb) {
 export function serverStartDevelopment(cb) {
     const args = (process.env.ARGS && process.env.ARGS.split(' ')) || [];
 
-    // Electron must launch the application directory to read its version and main entry.
-    fs.copyFileSync('output/src/package.json', 'output/package.json');
+    // Use the source application manifest, not a generated manifest that may
+    // contain the production CLI entry point. Electron resolves main from output/.
+    const appManifest = JSON.parse(fs.readFileSync('src/package.json', 'utf8'));
+    appManifest.main = 'src/main.js';
+    if (!fs.existsSync('output/src/main.js')) {
+        throw new Error('Missing output/src/main.js; run npm run build-dev first.');
+    }
+    fs.writeFileSync('output/package.json', `${JSON.stringify(appManifest, null, 2)}\n`, 'utf8');
+    log(`Development Electron entry: output/${appManifest.main} (v${appManifest.version})`);
     const sandboxFlag = process.platform === 'linux' && process.env.LUBAN_DEV_NO_SANDBOX === '1'
         ? ' --no-sandbox' : '';
 
