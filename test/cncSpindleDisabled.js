@@ -1,0 +1,28 @@
+import { test } from 'tape';
+import GcodeGenerator from '../src/server/lib/GcodeGenerator/GcodeGenerator';
+
+const toolPath = {
+    headType: 'cnc',
+    data: [
+        { G: 90 },
+        { M: 3, P: 100 },
+        { G: 1, X: 10, Y: 20, F: 'workSpeed' },
+        { M: 4, S: 100 },
+        { M: 5 }
+    ]
+};
+
+test('CNC spindle disabled: export removes stale spindle starts and retains movement', (t) => {
+    const generator = new GcodeGenerator();
+    const lines = generator.parseAsCNC(toolPath, { spindleEnabled: false, workSpeed: 600 });
+    t.deepEqual(lines, ['M5', 'G90', 'G1 X10.00 Y20.00 F600', 'M5', 'M5']);
+    t.end();
+});
+
+test('CNC legacy and enabled profiles retain existing spindle commands', (t) => {
+    const generator = new GcodeGenerator();
+    const expected = ['G90', 'M3 P100', 'G1 X10.00 Y20.00 F600', 'M4 S100', 'M5'];
+    t.deepEqual(generator.parseAsCNC(toolPath, { workSpeed: 600 }), expected);
+    t.deepEqual(generator.parseAsCNC(toolPath, { spindleEnabled: true, workSpeed: 600 }), expected);
+    t.end();
+});

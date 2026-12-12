@@ -96,6 +96,12 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
         return sendMessage({ status: 'fail', value: `Unsupported type: ${headType}` });
     }
 
+    // Experimental export-only mode: no mixed jobs, tool changes, or rotary paths.
+    const spindleDisabled = headType === 'cnc' && toolPaths.some((toolPath) => toolPath.gcodeConfig?.spindleEnabled === false);
+    if (spindleDisabled && (toolPaths.length !== 1 || toolPaths[0].materials?.isRotate)) {
+        return sendMessage({ status: 'fail', value: 'Spindle-disabled export requires one non-rotary CNC toolpath.' });
+    }
+
     const suffix = headType === 'laser' ? '.nc' : '.cnc';
 
     let fileTotalLines = 0;
@@ -121,6 +127,10 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
             const toolPathFilePath = `${process.env.Tmpdir}/${toolPathFiles[j]}`;
             const data = fs.readFileSync(toolPathFilePath, 'utf8');
             const toolPathObj = JSON.parse(data);
+            if (spindleDisabled && toolPathObj.isRotate) {
+                writeStream.end();
+                return sendMessage({ status: 'fail', value: 'Spindle-disabled export does not support rotary toolpaths.' });
+            }
 
             const gcodeGenerator = new GcodeGenerator();
             let gcodeLines;
@@ -136,7 +146,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
 
             const renderMethod = gcodeConfig.movementMode === 'greyscale-dot' ? 'point' : 'line';
             const maxPowerNumber = metadata?.gcodeFlavor === 'grbl' ? 1000 : 255;
-            const maxPower = (gcodeConfig.fixedPowerEnabled ? gcodeConfig.fixedPower : 100) / 100 * maxPowerNumber;
+            const maxPower = spindleDisabled ? 0 : (gcodeConfig.fixedPowerEnabled ? gcodeConfig.fixedPower : 100) / 100 * maxPowerNumber;
 
             if (headType === 'cnc' && i > 0 && j === 0) {
                 let toolChangeLines;
@@ -208,9 +218,9 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
     const { gcodeConfig, thumbnail } = toolPaths[0];
     const renderMethod = gcodeConfig.movementMode === 'greyscale-dot' ? 'point' : 'line';
     const maxPowerNumber = metadata?.gcodeFlavor === 'grbl' ? 1000 : 255;
-    const maxPower = (gcodeConfig.fixedPowerEnabled ? gcodeConfig.fixedPower : 100) / 100 * maxPowerNumber;
+    const maxPower = spindleDisabled ? 0 : (gcodeConfig.fixedPowerEnabled ? gcodeConfig.fixedPower : 100) / 100 * maxPowerNumber;
 
-    const power = gcodeConfig.fixedPowerEnabled ? gcodeConfig.fixedPower : 0;
+    const power = spindleDisabled ? 0 : (gcodeConfig.fixedPowerEnabled ? gcodeConfig.fixedPower : 0);
 
     const hasThumbnail = series !== 'Ray';
 

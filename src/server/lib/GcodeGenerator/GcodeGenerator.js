@@ -22,9 +22,14 @@ class GcodeGenerator {
     parseAsCNC(toolPathObj, gcodeConfig) {
         const { data, positionX, positionY, rotationB } = toolPathObj;
         const gcodeConfigKeys = Object.keys(gcodeConfig);
-        const gcodeLines = [];
+        const spindleDisabled = gcodeConfig.spindleEnabled === false;
+        const gcodeLines = spindleDisabled ? ['M5'] : [];
         for (let i = 0; i < data.length; i++) {
             const item = data[i];
+            // Guard against spindle-start commands in previously generated toolpaths.
+            if (spindleDisabled && [3, 4].includes(Number(item.M))) {
+                continue;
+            }
             let line = '';
             const cmds = [];
             let comment = null;
@@ -60,6 +65,9 @@ class GcodeGenerator {
                 line += comment;
             }
             gcodeLines.push(line);
+        }
+        if (spindleDisabled) {
+            gcodeLines.push('M5');
         }
         return gcodeLines;
     }
