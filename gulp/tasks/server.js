@@ -1,3 +1,4 @@
+import fs from 'fs';
 import gulp from 'gulp';
 import nodemon from 'gulp-nodemon';
 import log from 'fancy-log';
@@ -30,9 +31,14 @@ export function serverBuildDevelopment(cb) {
 export function serverStartDevelopment(cb) {
     const args = (process.env.ARGS && process.env.ARGS.split(' ')) || [];
 
+    // Electron must launch the application directory to read its version and main entry.
+    fs.copyFileSync('output/src/package.json', 'output/package.json');
+    const sandboxFlag = process.platform === 'linux' && process.env.LUBAN_DEV_NO_SANDBOX === '1'
+        ? ' --no-sandbox' : '';
+
     nodemon({
         restartable: 'rs',
-        script: './output/src/main',
+        script: './output',
         // script: './bin/cli',
         args: args,
         ignore: [
@@ -42,15 +48,15 @@ export function serverStartDevelopment(cb) {
         ],
         delay: 8000,
         verbose: true,
-        exec: 'electron --inspect --trace-warnings',
+        exec: `electron${sandboxFlag} --inspect --trace-warnings`,
         // exec: 'electron --inspect-brk',
         execMap: {
             js: 'node --harmony',
         },
-        events: {
+        events: process.platform === 'darwin' ? {
             restart:
                 "osascript -e 'display notification \"App restarted due to:\n'$FILENAME'\" with title \"nodemon\"'",
-        },
+        } : {},
         watch: [
             'packages/luban-platform/',
             'src/shared/',
