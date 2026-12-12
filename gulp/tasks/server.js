@@ -31,21 +31,24 @@ export function serverBuildDevelopment(cb) {
 export function serverStartDevelopment(cb) {
     const args = (process.env.ARGS && process.env.ARGS.split(' ')) || [];
 
-    // Use the source application manifest, not a generated manifest that may
-    // contain the production CLI entry point. Electron resolves main from output/.
+    // The server TypeScript watcher emits the root package.json into output/.
+    // Keep Electron's manifest separate so that recompilation cannot overwrite it.
+    const launcherDir = './output/electron-dev';
     const appManifest = JSON.parse(fs.readFileSync('src/package.json', 'utf8'));
-    appManifest.main = 'src/main.js';
+    appManifest.main = 'bootstrap.js';
     if (!fs.existsSync('output/src/main.js')) {
         throw new Error('Missing output/src/main.js; run npm run build-dev first.');
     }
-    fs.writeFileSync('output/package.json', `${JSON.stringify(appManifest, null, 2)}\n`, 'utf8');
-    log(`Development Electron entry: output/${appManifest.main} (v${appManifest.version})`);
+    fs.mkdirSync(launcherDir, { recursive: true });
+    fs.writeFileSync(`${launcherDir}/package.json`, `${JSON.stringify(appManifest, null, 2)}\n`, 'utf8');
+    fs.writeFileSync(`${launcherDir}/bootstrap.js`, "require('../src/main.js');\n", 'utf8');
+    log(`Development Electron launcher: ${launcherDir} (v${appManifest.version})`);
     const sandboxFlag = process.platform === 'linux' && process.env.LUBAN_DEV_NO_SANDBOX === '1'
         ? ' --no-sandbox' : '';
 
     nodemon({
         restartable: 'rs',
-        script: './output',
+        script: launcherDir,
         // script: './bin/cli',
         args: args,
         ignore: [
