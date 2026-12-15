@@ -1,12 +1,10 @@
-import { HEAD_CNC, HEAD_LASER, HEAD_PRINTING } from '../../constants';
-
 class GcodeGenerator {
     parseToolPathObjToGcode(toolPathObj, gcodeConfig) {
         if (!toolPathObj || !gcodeConfig) {
             return null;
         }
         const { headType } = toolPathObj;
-        if (![HEAD_PRINTING, HEAD_LASER, HEAD_CNC].includes(headType)) {
+        if (!['printing', 'laser', 'cnc'].includes(headType)) {
             return null;
         }
 

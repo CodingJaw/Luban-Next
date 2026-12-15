@@ -26,3 +26,13 @@ test('CNC legacy and enabled profiles retain existing spindle commands', (t) => 
     t.deepEqual(generator.parseAsCNC(toolPath, { spindleEnabled: true, workSpeed: 600 }), expected);
     t.end();
 });
+
+test('CNC dispatcher uses the spindle-disabled configuration', (t) => {
+    const generator = new GcodeGenerator();
+    const config = { spindleEnabled: false, workSpeed: 600 };
+    t.deepEqual(generator.parseToolPathObjToGcode(toolPath, config),
+        ['M5', 'G90', 'G1 X10.00 Y20.00 F600', 'M5', 'M5']);
+    t.equal(generator.parseToolPathObjToGcode({ headType: 'unknown' }, config), null);
+    t.equal(generator.parseToolPathObjToGcode({ headType: 'printing' }, config), '');
+    t.end();
+});
