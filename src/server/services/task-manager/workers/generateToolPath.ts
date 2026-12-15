@@ -2,6 +2,7 @@ import fs from 'fs';
 import { throttle } from 'lodash';
 
 import { generateRandomPathName } from '../../../../shared/lib/random-utils';
+import { validatePenToolpath } from '../../../../shared/lib/penPlotter';
 import SVGParser from '../../../../shared/lib/SVGParser';
 import { SOURCE_TYPE_RASTER, TOOLPATH_TYPE_VECTOR } from '../../../constants';
 import slice from '../../../slicer/call-engine';
@@ -102,7 +103,8 @@ const generateLaserToolPathFromEngine = async (allTasks, onProgress) => {
         const { taskId } = task;
         const warnings = [];
         for (const modelInfo of modelInfos) {
-            const warning = prepareGerberToolpath(modelInfo);
+            validatePenToolpath(modelInfo);
+            const warning = modelInfo.gcodeConfig?.penPlotter ? null : prepareGerberToolpath(modelInfo);
             if (warning && warnings.indexOf(warning) === -1) {
                 warnings.push(warning);
             }

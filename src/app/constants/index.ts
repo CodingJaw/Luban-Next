@@ -460,7 +460,9 @@ export const CNC_TOOL_CONFIG_GROUP = [
             'work_speed',
             'plunge_speed',
             'step_down',
-            'step_over'
+            'step_over',
+            'safety_height',
+            'stop_height'
         ]
     }
 ];

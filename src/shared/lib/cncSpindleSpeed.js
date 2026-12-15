@@ -10,7 +10,7 @@ export function rpmToPercent(rpm, maxRpm) {
 // Power metadata describes the requested speed of the current CNC section,
 // not measured RPM or a machine-side spindle interlock.
 export function getCncSpindleMetadata(config, maxPowerNumber = 255) {
-    const power = config.spindleEnabled === false ? 0 : (config.spindleSpeed ?? 100);
+    const power = config.penPlotter === true || config.spindleEnabled === false ? 0 : (config.spindleSpeed ?? 100);
     if (!Number.isFinite(power) || power < 0 || power > 100) {
         throw new Error('CNC spindle speed must be between 0 and 100 percent.');
     }

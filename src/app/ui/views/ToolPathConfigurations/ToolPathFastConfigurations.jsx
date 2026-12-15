@@ -10,6 +10,7 @@ import Anchor from '../../components/Anchor';
 import modal from '../../../lib/modal';
 import { Button } from '../../components/Buttons';
 import { toHump, toLine } from '../../../../shared/lib/utils';
+import { applyPenToolConfig, PEN_LABELS } from '../../../../shared/lib/penPlotter';
 import ToolParameters from './cnc/ToolParameters';
 import ToolSelector from './cnc/ToolSelector';
 import { editorStore } from '../../../store/local-storage';
@@ -122,6 +123,7 @@ function ToolPathFastConfigurations({ setEditingToolpath, headType, toolpath }) 
                     }
                     gcodeConfig[toHump(key)] = toolDefinition.settings[key].default_value;
                 }
+                applyPenToolConfig(gcodeConfig, toolParams, toolDefinition.settings.tool_type?.default_value === 'pen');
             }
             if (headType === HEAD_LASER) {
                 for (const key of Object.keys(toolDefinition.settings)) {
@@ -155,11 +157,12 @@ function ToolPathFastConfigurations({ setEditingToolpath, headType, toolpath }) 
     }
     const updateActiveToolDefinition = (currentToolPath) => {
         const { toolParams, gcodeConfig } = currentToolPath;
-        const activeToolDefinition = cloneDeep(activeToolListDefinition);
+        let activeToolDefinition = cloneDeep(activeToolListDefinition);
         const oldTooldefinition = toolDefinitions?.find((d) => {
             return d.definitionId === toolParams.definitionId;
         });
         if (oldTooldefinition) {
+            activeToolDefinition = cloneDeep(oldTooldefinition);
             activeToolDefinition.definitionId = oldTooldefinition.definitionId;
             activeToolDefinition.name = oldTooldefinition.name;
             activeToolDefinition.category = oldTooldefinition.category;
@@ -175,6 +178,9 @@ function ToolPathFastConfigurations({ setEditingToolpath, headType, toolpath }) 
                 if (newSettings.step_over) newSettings.step_over.default_value = gcodeConfig?.stepOver;
                 if (newSettings.spindle_enabled) newSettings.spindle_enabled.default_value = gcodeConfig?.spindleEnabled !== false;
                 if (newSettings.spindle_speed) newSettings.spindle_speed.default_value = gcodeConfig?.spindleSpeed ?? 100;
+                if (newSettings.tool_type && gcodeConfig?.penPlotter) newSettings.tool_type.default_value = 'pen';
+                if (newSettings.safety_height) newSettings.safety_height.default_value = gcodeConfig?.safetyHeight ?? newSettings.safety_height.default_value;
+                if (newSettings.stop_height) newSettings.stop_height.default_value = gcodeConfig?.stopHeight ?? newSettings.stop_height.default_value;
             }
             if (headType === HEAD_LASER) {
                 if (newSettings.path_type) newSettings.path_type.default_value = gcodeConfig?.pathType;
@@ -316,6 +322,9 @@ function ToolPathFastConfigurations({ setEditingToolpath, headType, toolpath }) 
                     ...option
                 }
             };
+            if (newToolPath.gcodeConfig.penPlotter) {
+                applyPenToolConfig(newToolPath.gcodeConfig, { ...newToolPath.toolParams }, true);
+            }
             // todo merge 'updateGcodeConfig' and 'updateToolConfig' function
             if (currentToolDefinition.settings) {
                 let shouldUpdateDefinition = false;
@@ -358,7 +367,13 @@ function ToolPathFastConfigurations({ setEditingToolpath, headType, toolpath }) 
             // isGcodeConfig is true means to use updateGcodeConfig, false means to use updateToolConfig
             allDefinition[key].isGcodeConfig = true;
         });
-        const fastEditSettingsKeys = getFastEditSettingsKeys(toolPath);
+        let fastEditSettingsKeys = getFastEditSettingsKeys(toolPath);
+        if (gcodeConfig.penPlotter) {
+            fastEditSettingsKeys = fastEditSettingsKeys.filter(key => key !== 'targetDepth');
+            Object.keys(allDefinition).forEach(key => {
+                if (PEN_LABELS[toLine(key)]) allDefinition[key].label = PEN_LABELS[toLine(key)];
+            });
+        }
         fastEditSettingsKeys.forEach((key) => {
             if (allDefinition[key]) {
                 fastEditSettings[key] = allDefinition[key];

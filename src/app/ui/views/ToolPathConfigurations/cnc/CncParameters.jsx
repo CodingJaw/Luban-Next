@@ -12,6 +12,7 @@ import {
 import i18n from '../../../../lib/i18n';
 import { TextInput } from '../../../components/Input';
 import CncSpindleSpeed from '../../CncSpindleSpeed';
+import { PEN_LABELS } from '../../../../../shared/lib/penPlotter';
 import ToolParameters from './ToolParameters';
 import TipTrigger from '../../../components/TipTrigger';
 import ToolSelector from './ToolSelector';
@@ -72,11 +73,12 @@ class CncParameters extends PureComponent {
         const isSVG = type === TOOLPATH_TYPE_VECTOR;
         const isImage = type === TOOLPATH_TYPE_IMAGE;
         const isSculpt = type === TOOLPATH_TYPE_SCULPT;
-        const spindleEnabled = activeToolDefinition?.settings?.spindle_enabled?.default_value !== false;
-        const spindleSpeed = activeToolDefinition?.settings?.spindle_speed?.default_value ?? 100;
+        const isPen = activeToolDefinition?.settings?.tool_type?.default_value === 'pen';
+        const spindleEnabled = !isPen && activeToolDefinition?.settings?.spindle_enabled?.default_value !== false;
+        const spindleSpeed = isPen ? 0 : (activeToolDefinition?.settings?.spindle_speed?.default_value ?? 100);
         const canDisableSpindle = isSVG && !isRotate && pathType === 'path';
 
-        const gcodeDefinition = CNC_DEFAULT_GCODE_PARAMETERS_DEFINITION;
+        const gcodeDefinition = cloneDeep(CNC_DEFAULT_GCODE_PARAMETERS_DEFINITION);
         Object.keys(gcodeDefinition).forEach((key) => {
             gcodeDefinition[key].default_value = gcodeConfig[key];
             // isGcodeConfig is true means to use updateGcodeConfig, false means to use updateToolConfig
@@ -84,7 +86,7 @@ class CncParameters extends PureComponent {
         });
         const newSettings = {};
         Object.entries(cloneDeep(this.props.activeToolDefinition?.settings)).forEach(([key, value]) => {
-            newSettings[toHump(key)] = value;
+            newSettings[toHump(key)] = isPen && PEN_LABELS[key] ? { ...value, label: PEN_LABELS[key] } : value;
         });
 
         const allDefinition = {
@@ -94,7 +96,9 @@ class CncParameters extends PureComponent {
         // Session First
         const toolDefinitionFirstKeys = [];
         if (isSVG || isImage || isSculpt && !isRotate && type !== TOOLPATH_TYPE_VECTOR) {
-            toolDefinitionFirstKeys.push('targetDepth');
+            if (!isPen) {
+                toolDefinitionFirstKeys.push('targetDepth');
+            }
         }
         if (type !== TOOLPATH_TYPE_VECTOR || sliceMode === CNC_MESH_SLICE_MODE_ROTATION || sliceMode === CNC_MESH_SLICE_MODE_LINKAGE) {
             toolDefinitionFirstKeys.push('allowance');
@@ -131,7 +135,7 @@ class CncParameters extends PureComponent {
         // Session Tab
         let toolDefinitionTabKeys = [];
         const toolDefinitionTab = {};
-        const useCncTabConfig = pathType === 'path' || pathType === 'outline';
+        const useCncTabConfig = !isPen && (pathType === 'path' || pathType === 'outline');
         if (useCncTabConfig) {
             if (!allDefinition.enableTab.default_value) {
                 toolDefinitionTabKeys = [
@@ -347,7 +351,7 @@ class CncParameters extends PureComponent {
                                         type="checkbox"
                                         className="sm-parameter-row__checkbox"
                                         checked={spindleEnabled}
-                                        disabled={!canDisableSpindle && spindleEnabled}
+                                        disabled={isPen || (!canDisableSpindle && spindleEnabled)}
                                         onChange={(event) => {
                                             this.props.updateToolConfig('spindle_enabled', event.target.checked);
                                         }}
@@ -361,10 +365,16 @@ class CncParameters extends PureComponent {
                                 />
                                 {(!spindleEnabled || spindleSpeed === 0) && (
                                     <p style={{ color: '#a15c00', lineHeight: '18px' }}>
-                                        Experimental export only. Use one flat On the Path toolpath.
-                                        Do not run on the machine or install the pen holder yet.
+                                        {isPen ? 'Pen profile: one flat vector path, outline or fill; one pass. Stroke width is set in Tool Manager.' : 'Use one flat On the Path toolpath.'}
+                                        {' Experimental export only. Do not run on the machine or install the pen holder yet.'}
                                     </p>
                                 )}
+                            </div>
+                        )}
+                        {isPen && (
+                            <div className="sm-parameter-row">
+                                <span className="sm-parameter-row__label">Pen stroke width</span>
+                                <span>{activeToolDefinition.settings.diameter.default_value} mm</span>
                             </div>
                         )}
                         <ToolParameters

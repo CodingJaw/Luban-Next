@@ -5,6 +5,7 @@ import Select from '../../components/Select';
 import { NumberInput as Input } from '../../components/Input';
 import Checkbox from '../../components/Checkbox';
 import CncSpindleSpeed from '../CncSpindleSpeed';
+import { PEN_LABELS } from '../../../../shared/lib/penPlotter';
 import ColorSelector from '../../components/ColorSelector';
 import { HEAD_CNC, PRINTING_MATERIAL_CONFIG_COLORS } from '../../../constants';
 
@@ -15,22 +16,30 @@ import Popover from '../../components/Popover';
 function SettingItem({ definitionKey, settings, isDefaultDefinition = false, onChangePresetSettings, defaultValue, styleSize = 'large', managerType, officialDefinition }) {
     const [showColor, setShowColor] = useState(false);
 
+    const isPen = managerType === HEAD_CNC && settings.tool_type?.default_value === 'pen';
     const setting = settings[definitionKey];
 
     const isProfile = isDefaultDefinition;
     if (!setting) {
         return null;
     }
+    if (isPen && ['angle', 'shaft_diameter'].includes(definitionKey)) {
+        return null;
+    }
+    if (managerType === HEAD_CNC && !isPen && ['safety_height', 'stop_height'].includes(definitionKey)) {
+        return null;
+    }
     if (managerType === HEAD_CNC && definitionKey === 'spindle_speed') {
         return (
             <CncSpindleSpeed
                 value={setting.default_value}
-                disabled={settings.spindle_enabled?.default_value === false}
+                disabled={isPen || settings.spindle_enabled?.default_value === false}
                 onChange={(value) => onChangePresetSettings(definitionKey, value)}
             />
         );
     }
-    const { label, description, type, unit = '', enabled, options, min, max } = setting;
+    const { description, type, unit = '', enabled, options, min, max } = setting;
+    const label = isPen ? (PEN_LABELS[definitionKey] || setting.label) : setting.label;
     const settingDefaultValue = setting.default_value;
     const isDefault = !defaultValue || (defaultValue.value === settingDefaultValue);
     if (typeof enabled === 'string') {
@@ -198,6 +207,7 @@ function SettingItem({ definitionKey, settings, isDefaultDefinition = false, onC
                             // disabled={!isDefinitionEditable()}
                             type="checkbox"
                             checked={settingDefaultValue}
+                            disabled={isPen && definitionKey === 'spindle_enabled'}
                             onChange={(event) => onChangePresetSettings(definitionKey, event.target.checked)}
                         />
                     )}

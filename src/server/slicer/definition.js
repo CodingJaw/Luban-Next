@@ -5,6 +5,7 @@ import DataStorage from '../DataStorage';
 import pkg from '../../package.json';
 import logger from '../lib/logger';
 import { ConfigV1Regex, ConfigV1Suffix } from '../constants';
+import { preparePenProfile } from '../../shared/lib/penPlotter';
 
 const log = logger('service:definition');
 
@@ -188,6 +189,17 @@ export class DefinitionLoader {
             for (const [key, setting] of Object.entries(spindleSettings)) {
                 this.settings[key] = { ...setting, ...this.settings[key] };
                 this.ownKeys.add(key);
+            }
+            if (this.settings.tool_type) {
+                this.settings.tool_type.options = { ...this.settings.tool_type.options, pen: 'Pen' };
+            }
+            if (this.settings.tool_type?.default_value === 'pen') {
+                preparePenProfile(this.settings);
+                for (const key of Object.keys(this.settings)) {
+                    if (['safety_height', 'stop_height', 'tool_type'].includes(key)) {
+                        this.ownKeys.add(key);
+                    }
+                }
             }
         }
     }

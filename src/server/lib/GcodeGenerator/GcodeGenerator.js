@@ -20,7 +20,7 @@ class GcodeGenerator {
     parseAsCNC(toolPathObj, gcodeConfig) {
         const { data, positionX, positionY, rotationB } = toolPathObj;
         const gcodeConfigKeys = Object.keys(gcodeConfig);
-        const spindleDisabled = gcodeConfig.spindleEnabled === false || gcodeConfig.spindleSpeed === 0;
+        const spindleDisabled = gcodeConfig.penPlotter === true || gcodeConfig.spindleEnabled === false || gcodeConfig.spindleSpeed === 0;
         const spindleSpeed = gcodeConfig.spindleSpeed;
         if (!spindleDisabled && spindleSpeed !== undefined
             && (!Number.isFinite(spindleSpeed) || spindleSpeed < 0 || spindleSpeed > 100)) {

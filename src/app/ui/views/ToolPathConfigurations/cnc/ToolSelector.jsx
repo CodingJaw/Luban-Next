@@ -72,7 +72,9 @@ function ToolSelector({
             const shaftDiameter = tool.settings.shaft_diameter?.default_value;
             const shaftUnit = tool.settings.shaft_diameter?.unit || '';
             // Some profiles (or incomplete definitions) omit angle / shaft_diameter
-            if (angle !== undefined && angle !== '180' && shaftDiameter !== undefined) {
+            if (tool.settings.tool_type?.default_value === 'pen') {
+                detailName = `${tool.name} (${tool.settings.diameter?.default_value} mm stroke)`;
+            } else if (angle !== undefined && angle !== '180' && shaftDiameter !== undefined) {
                 detailName = `${tool.name} (${angle}${angleUnit} ${shaftDiameter}${shaftUnit})`;
             } else if (shaftDiameter !== undefined) {
                 detailName = `${tool.name} (${shaftDiameter}${shaftUnit})`;

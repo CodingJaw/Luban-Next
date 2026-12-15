@@ -13,6 +13,7 @@ import Notifications from '../../components/Notifications';
 import Modal from '../../components/Modal';
 import { Button } from '../../components/Buttons';
 import ConfigValueBox from './ConfigValueBox';
+import { preparePenProfile } from '../../../../shared/lib/penPlotter';
 import styles from './styles.styl';
 import { MaterialWithColor } from '../../widgets/PrintingMaterial/MaterialWithColor';
 import useSetState from '../../../lib/hooks/set-state';
@@ -443,10 +444,19 @@ function ProfileManager({
                         case 'ball':
                             newDefinitionForManager.settings.diameter.default_value = 3.175;
                             break;
+                        case 'pen':
+                            if (managerType === HEAD_CNC) {
+                                preparePenProfile(newDefinitionForManager.settings, true);
+                                newDefinitionForManager.ownKeys = Array.from(new Set([...newDefinitionForManager.ownKeys, ...Object.keys(newDefinitionForManager.settings)]));
+                            }
+                            break;
                         default:
                             break;
                     }
                 }
+            }
+            if (managerType === HEAD_CNC && newDefinitionForManager.settings.tool_type?.default_value === 'pen') {
+                preparePenProfile(newDefinitionForManager.settings);
             }
             setDefinitionState({
                 definitionForManager: newDefinitionForManager

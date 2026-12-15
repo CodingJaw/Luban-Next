@@ -228,7 +228,8 @@ function ConfigValueBox({
                                                 && group.name === 'Carving Tool'
                                                 && definitionForManager?.settings
                                                     ?.tool_type
-                                                    ?.default_value && (
+                                                    ?.default_value
+                                                && definitionForManager.settings.tool_type.default_value !== 'pen' && (
                                                 <div>
                                                     <img
                                                         style={{

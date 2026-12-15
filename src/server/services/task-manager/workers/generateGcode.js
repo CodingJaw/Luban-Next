@@ -6,6 +6,7 @@ import { pathWithRandomSuffix } from '../../../../shared/lib/random-utils';
 import { isNull } from '../../../../shared/lib/utils';
 import { buildCncToolChangeLines } from '../../../../shared/lib/cncToolChange';
 import { getCncSpindleMetadata } from '../../../../shared/lib/cncSpindleSpeed';
+import { validatePenToolpath } from '../../../../shared/lib/penPlotter';
 import { GcodeGenerator } from '../../../lib/GcodeGenerator';
 import logger from '../../../lib/logger';
 import sendMessage from '../utils/sendMessage';
@@ -99,16 +100,24 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
 
     // Experimental export-only mode: no mixed jobs, tool changes, or rotary paths.
     const spindleDisabled = headType === 'cnc' && toolPaths.some((toolPath) => (
-        toolPath.gcodeConfig?.spindleEnabled === false || toolPath.gcodeConfig?.spindleSpeed === 0
+        toolPath.gcodeConfig?.penPlotter === true || toolPath.gcodeConfig?.spindleEnabled === false || toolPath.gcodeConfig?.spindleSpeed === 0
     ));
     if (headType === 'cnc' && toolPaths.some(({ gcodeConfig }) => gcodeConfig?.spindleEnabled !== false
         && gcodeConfig?.spindleSpeed !== undefined && gcodeConfig.spindleSpeed !== 0
         && (!Number.isFinite(gcodeConfig.spindleSpeed) || gcodeConfig.spindleSpeed < 0 || gcodeConfig.spindleSpeed > 100))) {
         return sendMessage({ status: 'fail', value: 'CNC spindle speed must be between 0 and 100 percent.' });
     }
+    const penPlotter = headType === 'cnc' && toolPaths.some(toolPath => toolPath.gcodeConfig?.penPlotter === true);
+    if (penPlotter) {
+        try {
+            toolPaths.forEach(validatePenToolpath);
+        } catch (err) {
+            return sendMessage({ status: 'fail', value: err.message });
+        }
+    }
     if (spindleDisabled && (toolPaths.length !== 1 || toolPaths[0].materials?.isRotate
-        || toolPaths[0].type !== 'vector' || toolPaths[0].gcodeConfig?.pathType !== 'path')) {
-        return sendMessage({ status: 'fail', value: 'Spindle-disabled export requires one flat vector CNC toolpath using On the Path.' });
+        || toolPaths[0].type !== 'vector' || (!penPlotter && toolPaths[0].gcodeConfig?.pathType !== 'path'))) {
+        return sendMessage({ status: 'fail', value: 'Spindle-disabled export requires one flat vector toolpath (Pen allows Outline and Fill).'});
     }
 
     const suffix = headType === 'laser' ? '.nc' : '.cnc';
@@ -240,6 +249,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
     let headerStart = ';Header Start\n'
         + `;header_type: ${headType}\n`
         + (spindleDisabled ? ';spindle_disabled_export_only: true\n' : '')
+        + (penPlotter ? ';pen_plotter: true\n' : '')
         + (cncSpindle ? `;spindle_speed(%): ${cncSpindle.power}\n` : '')
         + `;tool_head: ${toolHead}\n`
         + `;machine: ${series}\n`

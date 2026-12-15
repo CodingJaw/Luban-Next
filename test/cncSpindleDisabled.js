@@ -1,4 +1,5 @@
 import { test } from 'tape';
+import { applyPenToolConfig, preparePenProfile, validatePenToolpath } from '../src/shared/lib/penPlotter';
 import GcodeGenerator from '../src/server/lib/GcodeGenerator/GcodeGenerator';
 import { percentToRpm, rpmToPercent, getCncSpindleMetadata } from '../src/shared/lib/cncSpindleSpeed';
 
@@ -79,5 +80,32 @@ test('CNC output corrects the external engine laser banner', (t) => {
     const generator = new GcodeGenerator();
     const path = { data: [{ C: '; G-code for laser engraving' }, { G: 90 }] };
     t.deepEqual(generator.parseAsCNC(path, {}), ['; G-code for CNC machining', 'G90']);
+    t.end();
+});
+
+test('Pen profile defaults and one-pass configuration', (t) => {
+    const settings = preparePenProfile({ tool_type: { default_value: 'pen' } }, true);
+    t.equal(settings.diameter.default_value, 0.5);
+    t.equal(settings.step_over.default_value, 0.4);
+    t.equal(settings.step_down.default_value, 0.1);
+    t.equal(settings.spindle_enabled.default_value, false);
+    const config = { spindleEnabled: true, spindleSpeed: 100, targetDepth: 2, stepDown: 0.1, stepOver: 0.4,
+        safetyHeight: 3, stopHeight: 5, enableTab: true, multiPassEnabled: true, pathType: 'pocket' };
+    const params = { toolDiameter: 0.5 };
+    applyPenToolConfig(config, params, true);
+    t.equal(config.targetDepth, 0.1);
+    t.equal(config.enableTab, false);
+    t.equal(config.multiPasses, 1);
+    t.equal(params.toolType, 'flat');
+    const penPath = { type: 'vector', materials: {}, gcodeConfig: config, toolParams: params };
+    for (const pathType of ['path', 'outline', 'pocket']) {
+        config.pathType = pathType;
+        t.doesNotThrow(() => validatePenToolpath(penPath));
+    }
+    t.throws(() => validatePenToolpath({ ...penPath, materials: { isRotate: true } }), /flat vector/);
+    t.throws(() => validatePenToolpath({ ...penPath, gcodeConfig: { ...config, spindleEnabled: true } }), /Invalid pen/);
+    t.throws(() => validatePenToolpath({ ...penPath, gcodeConfig: { ...config, targetDepth: 2 } }), /Invalid pen/);
+    t.deepEqual(new GcodeGenerator().parseAsCNC(toolPath, { penPlotter: true, spindleEnabled: true, spindleSpeed: 100, workSpeed: 600 }),
+        ['M5', 'G90', 'G1 X10.00 Y20.00 F600', 'M5', 'M5']);
     t.end();
 });

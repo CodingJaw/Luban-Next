@@ -19,6 +19,7 @@ import Modal from '../../components/Modal';
 import { Button } from '../../components/Buttons';
 import CncParameters from './cnc/CncParameters';
 import { toHump } from '../../../../shared/lib/utils';
+import { applyPenToolConfig } from '../../../../shared/lib/penPlotter';
 import LaserParameters from './laser/LaserParameters';
 import { editorStore } from '../../../store/local-storage';
 
@@ -75,12 +76,13 @@ const ToolPathConfigurations: React.FC<ToolPathConfigurationsProps> = ({ toolpat
      **/
     const updateActiveToolDefinition = async (toolPath) => {
         const { toolParams, gcodeConfig } = toolPath;
-        const activeToolDefinition = _.cloneDeep(currentToolDefinition);
+        let activeToolDefinition = _.cloneDeep(currentToolDefinition);
 
         const oldTooldefinition = toolDefinitions?.find((d) => {
             return d.definitionId === toolParams.definitionId;
         });
         if (oldTooldefinition) {
+            activeToolDefinition = _.cloneDeep(oldTooldefinition);
             activeToolDefinition.definitionId = oldTooldefinition.definitionId;
             activeToolDefinition.name = oldTooldefinition.name;
             activeToolDefinition.category = oldTooldefinition.category;
@@ -97,7 +99,8 @@ const ToolPathConfigurations: React.FC<ToolPathConfigurationsProps> = ({ toolpat
                 if (newSettings.step_over) newSettings.step_over.default_value = gcodeConfig?.stepOver;
                 if (newSettings.spindle_enabled) newSettings.spindle_enabled.default_value = gcodeConfig?.spindleEnabled !== false;
                 if (newSettings.spindle_speed) newSettings.spindle_speed.default_value = gcodeConfig?.spindleSpeed ?? 100;
-                if (newSettings.tool_type) newSettings.tool_type.default_value = gcodeConfig?.toolType;
+                if (newSettings.tool_type) newSettings.tool_type.default_value = gcodeConfig?.penPlotter ? 'pen' : (toolParams?.toolType || gcodeConfig?.toolType || newSettings.tool_type.default_value);
+                if (newSettings.stop_height) newSettings.stop_height.default_value = gcodeConfig?.stopHeight ?? newSettings.stop_height.default_value;
                 if (newSettings.tool_extension_enabled) newSettings.tool_extension_enabled.default_value = gcodeConfig?.toolExtensionEnabled;
             }
             if (headType === HEAD_LASER) {
@@ -224,6 +227,7 @@ const ToolPathConfigurations: React.FC<ToolPathConfigurationsProps> = ({ toolpat
                         }
                         gcodeConfig[toHump(key)] = currentToolDefinition.settings[key].default_value;
                     }
+                    applyPenToolConfig(gcodeConfig, toolParams, currentToolDefinition.settings.tool_type?.default_value === 'pen');
                 }
                 if (headType === HEAD_LASER) {
                     for (const key of Object.keys(currentToolDefinition.settings)) {
