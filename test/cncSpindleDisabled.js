@@ -1,6 +1,6 @@
 import { test } from 'tape';
 import GcodeGenerator from '../src/server/lib/GcodeGenerator/GcodeGenerator';
-import { percentToRpm, rpmToPercent } from '../src/shared/lib/cncSpindleSpeed';
+import { percentToRpm, rpmToPercent, getCncSpindleMetadata } from '../src/shared/lib/cncSpindleSpeed';
 
 const toolPath = {
     headType: 'cnc',
@@ -62,5 +62,22 @@ test('linked speed conversion uses selected module maximum', (t) => {
     t.equal(rpmToPercent(0, 18000), 0);
     t.equal(rpmToPercent(18001, 18000), 100);
     t.equal(rpmToPercent(10000, 18000), 56);
+    t.end();
+});
+
+test('CNC header metadata follows the requested spindle speed', (t) => {
+    t.deepEqual(getCncSpindleMetadata({ spindleEnabled: true, spindleSpeed: 25 }), { power: 25, maxPower: 63.75 });
+    t.deepEqual(getCncSpindleMetadata({ spindleEnabled: false, spindleSpeed: 75 }), { power: 0, maxPower: 0 });
+    t.deepEqual(getCncSpindleMetadata({ spindleEnabled: true, spindleSpeed: 0 }), { power: 0, maxPower: 0 });
+    t.deepEqual(getCncSpindleMetadata({}), { power: 100, maxPower: 255 });
+    t.deepEqual(getCncSpindleMetadata({ spindleSpeed: 25 }, 1000), { power: 25, maxPower: 250 });
+    t.throws(() => getCncSpindleMetadata({ spindleSpeed: 101 }), /between 0 and 100/);
+    t.end();
+});
+
+test('CNC output corrects the external engine laser banner', (t) => {
+    const generator = new GcodeGenerator();
+    const path = { data: [{ C: '; G-code for laser engraving' }, { G: 90 }] };
+    t.deepEqual(generator.parseAsCNC(path, {}), ['; G-code for CNC machining', 'G90']);
     t.end();
 });

@@ -69,7 +69,8 @@ class GcodeGenerator {
                 line = cmds.join(' ');
             }
             if (comment) {
-                line += comment;
+                // The external engine may reuse a laser banner in CNC toolpaths.
+                line += String(comment).replace(/^;\s*G-code for laser engraving\s*$/i, '; G-code for CNC machining');
             }
             gcodeLines.push(line);
         }

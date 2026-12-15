@@ -5,6 +5,7 @@ import path from 'path';
 import { pathWithRandomSuffix } from '../../../../shared/lib/random-utils';
 import { isNull } from '../../../../shared/lib/utils';
 import { buildCncToolChangeLines } from '../../../../shared/lib/cncToolChange';
+import { getCncSpindleMetadata } from '../../../../shared/lib/cncSpindleSpeed';
 import { GcodeGenerator } from '../../../lib/GcodeGenerator';
 import logger from '../../../lib/logger';
 import sendMessage from '../utils/sendMessage';
@@ -154,7 +155,8 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
 
             const renderMethod = gcodeConfig.movementMode === 'greyscale-dot' ? 'point' : 'line';
             const maxPowerNumber = metadata?.gcodeFlavor === 'grbl' ? 1000 : 255;
-            const maxPower = spindleDisabled ? 0 : (gcodeConfig.fixedPowerEnabled ? gcodeConfig.fixedPower : 100) / 100 * maxPowerNumber;
+            const cncSpindle = headType === 'cnc' ? getCncSpindleMetadata(gcodeConfig, maxPowerNumber) : null;
+            const maxPower = cncSpindle ? cncSpindle.maxPower : (gcodeConfig.fixedPowerEnabled ? gcodeConfig.fixedPower : 100) / 100 * maxPowerNumber;
 
             if (headType === 'cnc' && i > 0 && j === 0) {
                 let toolChangeLines;
@@ -176,6 +178,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
                     + ';Header Start\n'
                     + `;renderMethod: ${renderMethod}\n`
                     + `;max_power: ${maxPower}\n`
+                    + (cncSpindle ? `;spindle_speed(%): ${cncSpindle.power}\n` : '')
                     + ';Header End\n'
                     + '\n';
                 writeStream.write(header);
@@ -226,9 +229,10 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
     const { gcodeConfig, thumbnail } = toolPaths[0];
     const renderMethod = gcodeConfig.movementMode === 'greyscale-dot' ? 'point' : 'line';
     const maxPowerNumber = metadata?.gcodeFlavor === 'grbl' ? 1000 : 255;
-    const maxPower = spindleDisabled ? 0 : (gcodeConfig.fixedPowerEnabled ? gcodeConfig.fixedPower : 100) / 100 * maxPowerNumber;
+    const cncSpindle = headType === 'cnc' ? getCncSpindleMetadata(gcodeConfig, maxPowerNumber) : null;
+    const maxPower = cncSpindle ? cncSpindle.maxPower : (gcodeConfig.fixedPowerEnabled ? gcodeConfig.fixedPower : 100) / 100 * maxPowerNumber;
 
-    const power = spindleDisabled ? 0 : (gcodeConfig.fixedPowerEnabled ? gcodeConfig.fixedPower : 0);
+    const power = cncSpindle ? cncSpindle.power : (gcodeConfig.fixedPowerEnabled ? gcodeConfig.fixedPower : 0);
 
     const hasThumbnail = series !== 'Ray';
 
@@ -236,6 +240,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
     let headerStart = ';Header Start\n'
         + `;header_type: ${headType}\n`
         + (spindleDisabled ? ';spindle_disabled_export_only: true\n' : '')
+        + (cncSpindle ? `;spindle_speed(%): ${cncSpindle.power}\n` : '')
         + `;tool_head: ${toolHead}\n`
         + `;machine: ${series}\n`
         + `;gcode_flavor: ${metadata?.gcodeFlavor ? metadata?.gcodeFlavor : 'marlin'}\n`
