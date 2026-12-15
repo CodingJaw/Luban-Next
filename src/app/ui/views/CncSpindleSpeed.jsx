@@ -20,7 +20,6 @@ export default function CncSpindleSpeed({ value, disabled, onChange }) {
         lastCommitted.current = saved;
     }, [saved]);
 
-
     const commit = (next) => {
         setPercent(next);
         if (lastCommitted.current !== next) {
@@ -30,12 +29,18 @@ export default function CncSpindleSpeed({ value, disabled, onChange }) {
     };
     const effectivePercent = disabled ? 0 : percent;
     const estimatedRpm = maxRpm ? percentToRpm(effectivePercent, maxRpm) : null;
+    let estimatedRpmText = 'Unavailable';
+    if (effectivePercent === 0) {
+        estimatedRpmText = '0 RPM';
+    } else if (estimatedRpm !== null) {
+        estimatedRpmText = `${estimatedRpm.toLocaleString()} RPM`;
+    }
     const spindleCommand = effectivePercent === 0 ? 'M5' : `M3 P${effectivePercent}`;
 
     return (
         <div className="margin-vertical-8" style={{ width: '100%' }}>
             <div className="sm-flex justify-space-between">
-                <label>Spindle speed</label>
+                <span>Spindle speed</span>
                 <span>{percent}%</span>
             </div>
             <input
@@ -57,7 +62,7 @@ export default function CncSpindleSpeed({ value, disabled, onChange }) {
             </div>
             <div className="sm-parameter-row" aria-live="polite">
                 <span className="sm-parameter-row__label">Estimated spindle speed</span>
-                <span>{effectivePercent === 0 ? '0 RPM' : (estimatedRpm === null ? 'Unavailable' : `${estimatedRpm.toLocaleString()} RPM`)}</span>
+                <span>{estimatedRpmText}</span>
             </div>
             <div className="sm-parameter-row">
                 <span className="sm-parameter-row__label">G-code (spindle start/stop)</span>
