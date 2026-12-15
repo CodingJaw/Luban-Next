@@ -181,8 +181,8 @@ export class DefinitionLoader {
                 },
                 spindle_speed: {
                     label: 'Spindle speed', type: 'float', default_value: 100,
-                    unit: '%', min: 50, max: 100,
-                    description: 'Requested spindle speed percentage when rotation is enabled.'
+                    unit: '%', min: 0, max: 100,
+                    description: 'Requested spindle speed percentage. Zero means experimental spindle-disabled export; speeds below 50% are not validated.'
                 }
             };
             for (const [key, setting] of Object.entries(spindleSettings)) {

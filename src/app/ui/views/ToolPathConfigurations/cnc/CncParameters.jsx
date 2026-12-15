@@ -10,7 +10,8 @@ import {
     CNC_DEFAULT_GCODE_PARAMETERS_DEFINITION
 } from '../../../../constants';
 import i18n from '../../../../lib/i18n';
-import { TextInput, NumberInput } from '../../../components/Input';
+import { TextInput } from '../../../components/Input';
+import CncSpindleSpeed from '../../CncSpindleSpeed';
 import ToolParameters from './ToolParameters';
 import TipTrigger from '../../../components/TipTrigger';
 import ToolSelector from './ToolSelector';
@@ -352,24 +353,13 @@ class CncParameters extends PureComponent {
                                         }}
                                     />
                                 </label>
-                                <div className="sm-parameter-row">
-                                    <span className="sm-parameter-row__label">Spindle speed</span>
-                                    <NumberInput
-                                        className="sm-parameter-row__input"
-                                        value={spindleSpeed}
-                                        min={50}
-                                        max={100}
-                                        step={1}
-                                        suffix="%"
-                                        disabled={!spindleEnabled}
-                                        onChange={(value) => {
-                                            if (Number.isFinite(value) && value >= 50 && value <= 100) {
-                                                this.props.updateToolConfig('spindle_speed', value);
-                                            }
-                                        }}
-                                    />
-                                </div>
-                                {!spindleEnabled && (
+                                <CncSpindleSpeed
+                                    key={activeToolDefinition.definitionId}
+                                    value={spindleSpeed}
+                                    disabled={!spindleEnabled}
+                                    onChange={(value) => this.props.updateToolConfig('spindle_speed', value)}
+                                />
+                                {(!spindleEnabled || spindleSpeed === 0) && (
                                     <p style={{ color: '#a15c00', lineHeight: '18px' }}>
                                         Experimental export only. Use one flat On the Path toolpath.
                                         Do not run on the machine or install the pen holder yet.

@@ -1,5 +1,6 @@
 import { test } from 'tape';
 import GcodeGenerator from '../src/server/lib/GcodeGenerator/GcodeGenerator';
+import { percentToRpm, rpmToPercent } from '../src/shared/lib/cncSpindleSpeed';
 
 const toolPath = {
     headType: 'cnc',
@@ -43,7 +44,19 @@ test('CNC spindle speed is applied only to enabled spindle commands', (t) => {
         ['G90', 'M3 P75', 'G1 X10.00 Y20.00 F600', 'M4 P75', 'M5']);
     t.deepEqual(generator.parseAsCNC(toolPath, { spindleEnabled: false, spindleSpeed: 75, workSpeed: 600 }),
         ['M5', 'G90', 'G1 X10.00 Y20.00 F600', 'M5', 'M5']);
-    t.throws(() => generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: 0 }), /between 50 and 100/);
+    t.deepEqual(generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: 0, workSpeed: 600 }),
+        ['M5', 'G90', 'G1 X10.00 Y20.00 F600', 'M5', 'M5']);
+    t.throws(() => generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: 25 }), /between 50 and 100/);
     t.throws(() => generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: 101 }), /between 50 and 100/);
+    t.end();
+});
+
+test('linked speed conversion uses selected module maximum', (t) => {
+    t.equal(percentToRpm(75, 18000), 13500);
+    t.equal(rpmToPercent(13500, 18000), 75);
+    t.equal(percentToRpm(50, 12000), 6000);
+    t.equal(rpmToPercent(0, 18000), 0);
+    t.equal(rpmToPercent(18001, 18000), 100);
+    t.equal(rpmToPercent(10000, 18000), 56);
     t.end();
 });

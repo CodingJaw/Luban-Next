@@ -97,7 +97,14 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
     }
 
     // Experimental export-only mode: no mixed jobs, tool changes, or rotary paths.
-    const spindleDisabled = headType === 'cnc' && toolPaths.some((toolPath) => toolPath.gcodeConfig?.spindleEnabled === false);
+    const spindleDisabled = headType === 'cnc' && toolPaths.some((toolPath) => (
+        toolPath.gcodeConfig?.spindleEnabled === false || toolPath.gcodeConfig?.spindleSpeed === 0
+    ));
+    if (headType === 'cnc' && toolPaths.some(({ gcodeConfig }) => gcodeConfig?.spindleEnabled !== false
+        && gcodeConfig?.spindleSpeed !== undefined && gcodeConfig.spindleSpeed !== 0
+        && (!Number.isFinite(gcodeConfig.spindleSpeed) || gcodeConfig.spindleSpeed < 50 || gcodeConfig.spindleSpeed > 100))) {
+        return sendMessage({ status: 'fail', value: 'CNC spindle speed must be zero (export only) or between 50 and 100 percent.' });
+    }
     if (spindleDisabled && (toolPaths.length !== 1 || toolPaths[0].materials?.isRotate
         || toolPaths[0].type !== 'vector' || toolPaths[0].gcodeConfig?.pathType !== 'path')) {
         return sendMessage({ status: 'fail', value: 'Spindle-disabled export requires one flat vector CNC toolpath using On the Path.' });

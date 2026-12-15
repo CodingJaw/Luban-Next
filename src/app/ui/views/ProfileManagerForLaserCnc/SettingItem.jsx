@@ -4,6 +4,7 @@ import i18n from '../../../lib/i18n';
 import Select from '../../components/Select';
 import { NumberInput as Input } from '../../components/Input';
 import Checkbox from '../../components/Checkbox';
+import CncSpindleSpeed from '../CncSpindleSpeed';
 import ColorSelector from '../../components/ColorSelector';
 import { HEAD_CNC, PRINTING_MATERIAL_CONFIG_COLORS } from '../../../constants';
 
@@ -19,6 +20,15 @@ function SettingItem({ definitionKey, settings, isDefaultDefinition = false, onC
     const isProfile = isDefaultDefinition;
     if (!setting) {
         return null;
+    }
+    if (managerType === HEAD_CNC && definitionKey === 'spindle_speed') {
+        return (
+            <CncSpindleSpeed
+                value={setting.default_value}
+                disabled={settings.spindle_enabled?.default_value === false}
+                onChange={(value) => onChangePresetSettings(definitionKey, value)}
+            />
+        );
     }
     const { label, description, type, unit = '', enabled, options, min, max } = setting;
     const settingDefaultValue = setting.default_value;

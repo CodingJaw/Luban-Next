@@ -253,14 +253,14 @@ export default class CNCToolPathGenerator extends EventEmitter {
         stopHeight += initialZ;
         safetyHeight += initialZ;
 
-        if (gcodeConfig.spindleEnabled === false) {
+        if (gcodeConfig.spindleEnabled === false || gcodeConfig.spindleSpeed === 0) {
             toolPath.spindleOff();
         }
         toolPath.safeStart(normalizer.x(point[0]), normalizer.y(point[1]), stopHeight, safetyHeight, jogSpeed);
 
         toolPath.rotateStart(jogSpeed);
 
-        if (gcodeConfig.spindleEnabled !== false) {
+        if (gcodeConfig.spindleEnabled !== false && gcodeConfig.spindleSpeed !== 0) {
             toolPath.spindleOn({ P: 100 });
         }
 
