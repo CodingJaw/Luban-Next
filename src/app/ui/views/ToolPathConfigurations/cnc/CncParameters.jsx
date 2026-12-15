@@ -71,6 +71,8 @@ class CncParameters extends PureComponent {
         const isSVG = type === TOOLPATH_TYPE_VECTOR;
         const isImage = type === TOOLPATH_TYPE_IMAGE;
         const isSculpt = type === TOOLPATH_TYPE_SCULPT;
+        const spindleEnabled = gcodeConfig.spindleEnabled !== false;
+        const canDisableSpindle = isSVG && !isRotate && pathType === 'path';
 
         const gcodeDefinition = CNC_DEFAULT_GCODE_PARAMETERS_DEFINITION;
         Object.keys(gcodeDefinition).forEach((key) => {
@@ -335,6 +337,27 @@ class CncParameters extends PureComponent {
                             setCurrentValueAsProfile={this.props.setCurrentValueAsProfile}
                             isModel={isModel}
                         />
+                        {(canDisableSpindle || !spindleEnabled) && (
+                            <div className="margin-vertical-8">
+                                <label className="sm-parameter-row">
+                                    <span className="sm-parameter-row__label">Enable spindle rotation</span>
+                                    <input
+                                        type="checkbox"
+                                        className="sm-parameter-row__checkbox"
+                                        checked={spindleEnabled}
+                                        onChange={(event) => {
+                                            this.props.updateGcodeConfig({ spindleEnabled: event.target.checked });
+                                        }}
+                                    />
+                                </label>
+                                {!spindleEnabled && (
+                                    <p style={{ color: '#a15c00', lineHeight: '18px' }}>
+                                        Experimental export only. Use one flat On the Path toolpath.
+                                        Do not run on the machine or install the pen holder yet.
+                                    </p>
+                                )}
+                            </div>
+                        )}
                         <ToolParameters
                             settings={toolDefinitionTool}
                             updateToolConfig={this.props.updateToolConfig}

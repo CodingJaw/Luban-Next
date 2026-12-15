@@ -98,8 +98,9 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
 
     // Experimental export-only mode: no mixed jobs, tool changes, or rotary paths.
     const spindleDisabled = headType === 'cnc' && toolPaths.some((toolPath) => toolPath.gcodeConfig?.spindleEnabled === false);
-    if (spindleDisabled && (toolPaths.length !== 1 || toolPaths[0].materials?.isRotate)) {
-        return sendMessage({ status: 'fail', value: 'Spindle-disabled export requires one non-rotary CNC toolpath.' });
+    if (spindleDisabled && (toolPaths.length !== 1 || toolPaths[0].materials?.isRotate
+        || toolPaths[0].type !== 'vector' || toolPaths[0].gcodeConfig?.pathType !== 'path')) {
+        return sendMessage({ status: 'fail', value: 'Spindle-disabled export requires one flat vector CNC toolpath using On the Path.' });
     }
 
     const suffix = headType === 'laser' ? '.nc' : '.cnc';
@@ -227,6 +228,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
     const headerGcodes = [];
     let headerStart = ';Header Start\n'
         + `;header_type: ${headType}\n`
+        + (spindleDisabled ? ';spindle_disabled_export_only: true\n' : '')
         + `;tool_head: ${toolHead}\n`
         + `;machine: ${series}\n`
         + `;gcode_flavor: ${metadata?.gcodeFlavor ? metadata?.gcodeFlavor : 'marlin'}\n`

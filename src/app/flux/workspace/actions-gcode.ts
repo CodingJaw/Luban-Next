@@ -69,6 +69,7 @@ const uploadGcodeFile = (file: File) => {
             ),
 
             type: header[';header_type'],
+            spindleDisabledExportOnly: String(header[';spindle_disabled_export_only']) === 'true',
             tool_head: header[';tool_head'],
             nozzle_temperature: header[';nozzle_temperature(°C)'],
             build_plate_temperature: header[';build_plate_temperature(°C)'],
@@ -192,7 +193,7 @@ const loadGcode = (gcodeFile: GCodeFileMetadata | null = null) => {
             return;
         }
 
-        if (connectionStatus !== CONNECTION_STATUS_CONNECTED || gcodeFile === null) {
+        if (connectionStatus !== CONNECTION_STATUS_CONNECTED || gcodeFile === null || gcodeFile.spindleDisabledExportOnly) {
             return;
         }
 
@@ -370,6 +371,10 @@ const renderGcodeFile = (
     shouldRenderGcode = false
 ) => {
     return async (dispatch, getState) => {
+        if (gcodeFile?.spindleDisabledExportOnly) {
+            log.warn('Spindle-disabled experimental files are export-only; workspace loading blocked.');
+            return;
+        }
         const { shouldAutoPreviewGcode } = getState().machine;
         const { headType, isRotate } = getState().workspace;
 

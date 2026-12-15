@@ -118,7 +118,7 @@ const Output: React.FC<OutputViewProps> = (props) => {
     };
 
     const onLoadGcodeToWorkspace = useCallback(async () => {
-        if (gcodeFile === null) {
+        if (gcodeFile === null || gcodeFile.spindleDisabledExportOnly) {
             return;
         }
 
@@ -185,7 +185,7 @@ const Output: React.FC<OutputViewProps> = (props) => {
     const menu = (
         <Menu>
             <Menu.Item
-                disabled={shouldRenderToolPaths || !hasModel || workflowState === 'running' || isGcodeGenerating || gcodeFile === null}
+                disabled={shouldRenderToolPaths || !hasModel || workflowState === 'running' || isGcodeGenerating || gcodeFile === null || gcodeFile?.spindleDisabledExportOnly}
                 onClick={onLoadGcodeToWorkspace}
             >
                 <div className={classNames('align-c', 'padding-vertical-4')}>

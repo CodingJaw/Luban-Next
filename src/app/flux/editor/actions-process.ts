@@ -665,6 +665,7 @@ export const processActions = {
                 thumbnail: gcodeFile.thumbnail,
                 renderGcodeFileName: renderGcodeFileName,
                 type: gcodeFile.header[';header_type'],
+                spindleDisabledExportOnly: String(gcodeFile.header[';spindle_disabled_export_only']) === 'true',
                 work_speed: gcodeFile.header[';work_speed(mm/minute)'],
                 estimated_time: gcodeFile.header[';estimated_time(s)'],
 
