@@ -95,6 +95,8 @@ const ToolPathConfigurations: React.FC<ToolPathConfigurationsProps> = ({ toolpat
                 if (newSettings.work_speed) newSettings.work_speed.default_value = gcodeConfig?.workSpeed;
                 if (newSettings.step_down) newSettings.step_down.default_value = gcodeConfig?.stepDown;
                 if (newSettings.step_over) newSettings.step_over.default_value = gcodeConfig?.stepOver;
+                if (newSettings.spindle_enabled) newSettings.spindle_enabled.default_value = gcodeConfig?.spindleEnabled !== false;
+                if (newSettings.spindle_speed) newSettings.spindle_speed.default_value = gcodeConfig?.spindleSpeed ?? 100;
                 if (newSettings.tool_type) newSettings.tool_type.default_value = gcodeConfig?.toolType;
                 if (newSettings.tool_extension_enabled) newSettings.tool_extension_enabled.default_value = gcodeConfig?.toolExtensionEnabled;
             }

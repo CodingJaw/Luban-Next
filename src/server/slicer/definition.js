@@ -171,6 +171,25 @@ export class DefinitionLoader {
         if (json.overrides) {
             this.loadJSONSettings(definitionId, json.overrides);
         }
+        // CNC profile files serialize only override values. Supply metadata on every load,
+        // including old profiles and imported profiles, without changing their defaults.
+        if (headType === 'cnc' && definitionId === this.definitionId && this.settings.diameter) {
+            const spindleSettings = {
+                spindle_enabled: {
+                    label: 'Enable spindle rotation', type: 'bool', default_value: true,
+                    description: 'Disable only for experimental flat vector export. Not a machine safety interlock.'
+                },
+                spindle_speed: {
+                    label: 'Spindle speed', type: 'float', default_value: 100,
+                    unit: '%', min: 50, max: 100,
+                    description: 'Requested spindle speed percentage when rotation is enabled.'
+                }
+            };
+            for (const [key, setting] of Object.entries(spindleSettings)) {
+                this.settings[key] = { ...setting, ...this.settings[key] };
+                this.ownKeys.add(key);
+            }
+        }
     }
 
     loadJSONSettings(definitionId, json, zIndex = -2, parentKey, _mainCategory, _smallCategory) {

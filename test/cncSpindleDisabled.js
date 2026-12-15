@@ -36,3 +36,14 @@ test('CNC dispatcher uses the spindle-disabled configuration', (t) => {
     t.equal(generator.parseToolPathObjToGcode({ headType: 'printing' }, config), '');
     t.end();
 });
+
+test('CNC spindle speed is applied only to enabled spindle commands', (t) => {
+    const generator = new GcodeGenerator();
+    t.deepEqual(generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: 75, workSpeed: 600 }),
+        ['G90', 'M3 P75', 'G1 X10.00 Y20.00 F600', 'M4 P75', 'M5']);
+    t.deepEqual(generator.parseAsCNC(toolPath, { spindleEnabled: false, spindleSpeed: 75, workSpeed: 600 }),
+        ['M5', 'G90', 'G1 X10.00 Y20.00 F600', 'M5', 'M5']);
+    t.throws(() => generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: 0 }), /between 50 and 100/);
+    t.throws(() => generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: 101 }), /between 50 and 100/);
+    t.end();
+});

@@ -10,7 +10,7 @@ import {
     CNC_DEFAULT_GCODE_PARAMETERS_DEFINITION
 } from '../../../../constants';
 import i18n from '../../../../lib/i18n';
-import { TextInput } from '../../../components/Input';
+import { TextInput, NumberInput } from '../../../components/Input';
 import ToolParameters from './ToolParameters';
 import TipTrigger from '../../../components/TipTrigger';
 import ToolSelector from './ToolSelector';
@@ -71,7 +71,8 @@ class CncParameters extends PureComponent {
         const isSVG = type === TOOLPATH_TYPE_VECTOR;
         const isImage = type === TOOLPATH_TYPE_IMAGE;
         const isSculpt = type === TOOLPATH_TYPE_SCULPT;
-        const spindleEnabled = gcodeConfig.spindleEnabled !== false;
+        const spindleEnabled = activeToolDefinition?.settings?.spindle_enabled?.default_value !== false;
+        const spindleSpeed = activeToolDefinition?.settings?.spindle_speed?.default_value ?? 100;
         const canDisableSpindle = isSVG && !isRotate && pathType === 'path';
 
         const gcodeDefinition = CNC_DEFAULT_GCODE_PARAMETERS_DEFINITION;
@@ -337,7 +338,7 @@ class CncParameters extends PureComponent {
                             setCurrentValueAsProfile={this.props.setCurrentValueAsProfile}
                             isModel={isModel}
                         />
-                        {(canDisableSpindle || !spindleEnabled) && (
+                        {(activeToolDefinition?.settings?.spindle_enabled && activeToolDefinition?.settings?.spindle_speed) && (
                             <div className="margin-vertical-8">
                                 <label className="sm-parameter-row">
                                     <span className="sm-parameter-row__label">Enable spindle rotation</span>
@@ -345,11 +346,29 @@ class CncParameters extends PureComponent {
                                         type="checkbox"
                                         className="sm-parameter-row__checkbox"
                                         checked={spindleEnabled}
+                                        disabled={!canDisableSpindle && spindleEnabled}
                                         onChange={(event) => {
-                                            this.props.updateGcodeConfig({ spindleEnabled: event.target.checked });
+                                            this.props.updateToolConfig('spindle_enabled', event.target.checked);
                                         }}
                                     />
                                 </label>
+                                <div className="sm-parameter-row">
+                                    <span className="sm-parameter-row__label">Spindle speed</span>
+                                    <NumberInput
+                                        className="sm-parameter-row__input"
+                                        value={spindleSpeed}
+                                        min={50}
+                                        max={100}
+                                        step={1}
+                                        suffix="%"
+                                        disabled={!spindleEnabled}
+                                        onChange={(value) => {
+                                            if (Number.isFinite(value) && value >= 50 && value <= 100) {
+                                                this.props.updateToolConfig('spindle_speed', value);
+                                            }
+                                        }}
+                                    />
+                                </div>
                                 {!spindleEnabled && (
                                     <p style={{ color: '#a15c00', lineHeight: '18px' }}>
                                         Experimental export only. Use one flat On the Path toolpath.

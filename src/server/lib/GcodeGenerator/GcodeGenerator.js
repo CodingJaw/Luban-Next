@@ -21,12 +21,21 @@ class GcodeGenerator {
         const { data, positionX, positionY, rotationB } = toolPathObj;
         const gcodeConfigKeys = Object.keys(gcodeConfig);
         const spindleDisabled = gcodeConfig.spindleEnabled === false;
+        const spindleSpeed = gcodeConfig.spindleSpeed;
+        if (!spindleDisabled && spindleSpeed !== undefined
+            && (!Number.isFinite(spindleSpeed) || spindleSpeed < 50 || spindleSpeed > 100)) {
+            throw new Error('CNC spindle speed must be between 50 and 100 percent.');
+        }
         const gcodeLines = spindleDisabled ? ['M5'] : [];
         for (let i = 0; i < data.length; i++) {
-            const item = data[i];
+            let item = data[i];
             // Guard against spindle-start commands in previously generated toolpaths.
             if (spindleDisabled && [3, 4].includes(Number(item.M))) {
                 continue;
+            }
+            if (!spindleDisabled && spindleSpeed !== undefined && [3, 4].includes(Number(item.M))) {
+                item = { ...item, P: spindleSpeed };
+                delete item.S;
             }
             let line = '';
             const cmds = [];

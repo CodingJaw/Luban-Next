@@ -451,7 +451,7 @@ export const DEFAULT_LASER_CONFIG_IDS = [
 export const CNC_TOOL_CONFIG_GROUP = [
     {
         name: 'Carving Tool',
-        fields: ['tool_type', 'diameter', 'angle', 'shaft_diameter']
+        fields: ['tool_type', 'diameter', 'angle', 'shaft_diameter', 'spindle_enabled', 'spindle_speed']
     },
     {
         name: 'Parameters',
