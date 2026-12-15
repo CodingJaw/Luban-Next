@@ -46,8 +46,12 @@ test('CNC spindle speed is applied only to enabled spindle commands', (t) => {
         ['M5', 'G90', 'G1 X10.00 Y20.00 F600', 'M5', 'M5']);
     t.deepEqual(generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: 0, workSpeed: 600 }),
         ['M5', 'G90', 'G1 X10.00 Y20.00 F600', 'M5', 'M5']);
-    t.throws(() => generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: 25 }), /between 50 and 100/);
-    t.throws(() => generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: 101 }), /between 50 and 100/);
+    for (const speed of [1, 10, 25, 49, 50, 100]) {
+        t.deepEqual(generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: speed, workSpeed: 600 }),
+            ['G90', `M3 P${speed}`, 'G1 X10.00 Y20.00 F600', `M4 P${speed}`, 'M5']);
+    }
+    t.throws(() => generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: -1 }), /between 0 and 100/);
+    t.throws(() => generator.parseAsCNC(toolPath, { spindleEnabled: true, spindleSpeed: 101 }), /between 0 and 100/);
     t.end();
 });
 

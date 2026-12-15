@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
-import { percentToRpm, rpmToPercent } from '../../../shared/lib/cncSpindleSpeed';
+import { percentToRpm } from '../../../shared/lib/cncSpindleSpeed';
 
 const maxRpmByToolhead = {
     levelTwoCNCToolheadForSM2: 18000,
@@ -13,33 +13,24 @@ export default function CncSpindleSpeed({ value, disabled, onChange }) {
     const maxRpm = maxRpmByToolhead[toolhead];
     const saved = Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 100;
     const [percent, setPercent] = useState(saved);
-    const [rpmText, setRpmText] = useState(maxRpm ? String(percentToRpm(saved, maxRpm)) : '');
     const lastCommitted = useRef(saved);
 
     useEffect(() => {
         setPercent(saved);
-        setRpmText(maxRpm ? String(percentToRpm(saved, maxRpm)) : '');
         lastCommitted.current = saved;
-    }, [saved, maxRpm]);
+    }, [saved]);
 
-    const preview = (next) => {
-        setPercent(next);
-        setRpmText(maxRpm ? String(percentToRpm(next, maxRpm)) : '');
-    };
+
     const commit = (next) => {
-        preview(next);
+        setPercent(next);
         if (lastCommitted.current !== next) {
             lastCommitted.current = next;
             onChange(next);
         }
     };
-    const finishRpm = () => {
-        if (rpmText.trim() === '' || !Number.isFinite(Number(rpmText))) {
-            preview(percent);
-            return;
-        }
-        commit(rpmToPercent(Number(rpmText), maxRpm));
-    };
+    const effectivePercent = disabled ? 0 : percent;
+    const estimatedRpm = maxRpm ? percentToRpm(effectivePercent, maxRpm) : null;
+    const spindleCommand = effectivePercent === 0 ? 'M5' : `M3 P${effectivePercent}`;
 
     return (
         <div className="margin-vertical-8" style={{ width: '100%' }}>
@@ -56,7 +47,7 @@ export default function CncSpindleSpeed({ value, disabled, onChange }) {
                 value={percent}
                 disabled={disabled}
                 style={{ width: '100%' }}
-                onChange={(event) => preview(Number(event.target.value))}
+                onChange={(event) => setPercent(Number(event.target.value))}
                 onPointerUp={(event) => commit(Number(event.currentTarget.value))}
                 onKeyUp={(event) => commit(Number(event.currentTarget.value))}
                 onBlur={(event) => commit(Number(event.currentTarget.value))}
@@ -64,40 +55,17 @@ export default function CncSpindleSpeed({ value, disabled, onChange }) {
             <div className="sm-flex justify-space-between">
                 <span>0%</span><span>50%</span><span>100%</span>
             </div>
-            {maxRpm ? (
-                <label className="sm-parameter-row">
-                    <span className="sm-parameter-row__label">Estimated RPM</span>
-                    <input
-                        aria-label="Estimated spindle RPM"
-                        type="number"
-                        min={0}
-                        max={maxRpm}
-                        step={1}
-                        value={rpmText}
-                        disabled={disabled}
-                        style={{ width: '100px' }}
-                        onChange={(event) => {
-                            const raw = event.target.value;
-                            setRpmText(raw);
-                            if (raw !== '' && Number.isFinite(Number(raw))) {
-                                setPercent(rpmToPercent(Number(raw), maxRpm));
-                            }
-                        }}
-                        onBlur={finishRpm}
-                        onKeyDown={(event) => {
-                            if (event.key === 'Enter') {
-                                event.preventDefault();
-                                event.currentTarget.blur();
-                            }
-                        }}
-                    />
-                </label>
-            ) : (
-                <p>RPM estimate unavailable for the selected CNC module.</p>
-            )}
+            <div className="sm-parameter-row" aria-live="polite">
+                <span className="sm-parameter-row__label">Estimated spindle speed</span>
+                <span>{effectivePercent === 0 ? '0 RPM' : (estimatedRpm === null ? 'Unavailable' : `${estimatedRpm.toLocaleString()} RPM`)}</span>
+            </div>
+            <div className="sm-parameter-row">
+                <span className="sm-parameter-row__label">G-code (spindle start/stop)</span>
+                <code>{spindleCommand}</code>
+            </div>
             {!disabled && percent > 0 && percent < 50 && (
                 <p style={{ color: '#a15c00', lineHeight: '18px' }}>
-                    Below validated operating range. Export requires 50–100% or zero (spindle off).
+                    Low speed requested. Actual RPM may be limited by the CNC module.
                 </p>
             )}
             {!disabled && percent === 0 && (

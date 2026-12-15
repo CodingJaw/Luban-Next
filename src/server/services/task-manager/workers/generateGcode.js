@@ -102,8 +102,8 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
     ));
     if (headType === 'cnc' && toolPaths.some(({ gcodeConfig }) => gcodeConfig?.spindleEnabled !== false
         && gcodeConfig?.spindleSpeed !== undefined && gcodeConfig.spindleSpeed !== 0
-        && (!Number.isFinite(gcodeConfig.spindleSpeed) || gcodeConfig.spindleSpeed < 50 || gcodeConfig.spindleSpeed > 100))) {
-        return sendMessage({ status: 'fail', value: 'CNC spindle speed must be zero (export only) or between 50 and 100 percent.' });
+        && (!Number.isFinite(gcodeConfig.spindleSpeed) || gcodeConfig.spindleSpeed < 0 || gcodeConfig.spindleSpeed > 100))) {
+        return sendMessage({ status: 'fail', value: 'CNC spindle speed must be between 0 and 100 percent.' });
     }
     if (spindleDisabled && (toolPaths.length !== 1 || toolPaths[0].materials?.isRotate
         || toolPaths[0].type !== 'vector' || toolPaths[0].gcodeConfig?.pathType !== 'path')) {

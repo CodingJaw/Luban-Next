@@ -182,7 +182,7 @@ export class DefinitionLoader {
                 spindle_speed: {
                     label: 'Spindle speed', type: 'float', default_value: 100,
                     unit: '%', min: 0, max: 100,
-                    description: 'Requested spindle speed percentage. Zero means experimental spindle-disabled export; speeds below 50% are not validated.'
+                    description: 'Requested spindle speed percentage (0–100). Zero means experimental spindle-disabled export; actual low-speed RPM depends on the CNC module.'
                 }
             };
             for (const [key, setting] of Object.entries(spindleSettings)) {

@@ -23,8 +23,8 @@ class GcodeGenerator {
         const spindleDisabled = gcodeConfig.spindleEnabled === false || gcodeConfig.spindleSpeed === 0;
         const spindleSpeed = gcodeConfig.spindleSpeed;
         if (!spindleDisabled && spindleSpeed !== undefined
-            && (!Number.isFinite(spindleSpeed) || spindleSpeed < 50 || spindleSpeed > 100)) {
-            throw new Error('CNC spindle speed must be zero (export only) or between 50 and 100 percent.');
+            && (!Number.isFinite(spindleSpeed) || spindleSpeed < 0 || spindleSpeed > 100)) {
+            throw new Error('CNC spindle speed must be between 0 and 100 percent.');
         }
         const gcodeLines = spindleDisabled ? ['M5'] : [];
         for (let i = 0; i < data.length; i++) {
