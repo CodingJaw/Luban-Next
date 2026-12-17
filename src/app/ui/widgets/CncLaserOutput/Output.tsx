@@ -1,9 +1,10 @@
 import classNames from 'classnames';
-import { canLoadPenWorkspaceFile } from '../../../../shared/lib/penPlotter';
 import { noop } from 'lodash';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { shallowEqual, useDispatch, useSelector } from 'react-redux';
+
+import { canLoadPenWorkspaceFile } from '../../../../shared/lib/penPlotter';
 
 import {
     DISPLAYED_TYPE_TOOLPATH,
