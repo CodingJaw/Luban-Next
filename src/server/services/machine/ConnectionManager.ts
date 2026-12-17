@@ -581,10 +581,19 @@ class ConnectionManager {
      */
     public uploadFile = async (socket: SocketServer, options: UploadFileOptions) => {
         const source = path.resolve(DataStorage.tmpDir, options.filePath);
-        if (this.penTestMode || (fs.existsSync(source) && /\.(?:cnc|nc|gcode)$/i.test(source)
-            && hasSpindleDisabledMarker(fs.readFileSync(source, 'utf8')))) {
-            socket.emit(SocketEvent.UploadFile, { err: 'failed', text: 'Pen files require the validated Workspace start route.' });
+        if (this.penTestMode) {
+            socket.emit(SocketEvent.UploadFile, {
+                err: 'failed',
+                text: 'Pen test mode blocks touchscreen transfers. Use Start on Luban for Pen jobs; restart in normal mode for other jobs.'
+            });
             return;
+        }
+        if (fs.existsSync(source) && /\.(?:cnc|nc|gcode)$/i.test(source)) {
+            const content = fs.readFileSync(source, 'utf8');
+            if (hasPenMarker(content) || hasSpindleDisabledMarker(content)) {
+                socket.emit(SocketEvent.UploadFile, { err: 'failed', text: 'Pen files require the validated Workspace start route.' });
+                return;
+            }
         }
         // If using relative path, we assuem it's in tmp directory
         if (!options.filePath.startsWith('/')) {
@@ -618,10 +627,19 @@ class ConnectionManager {
      */
     public compressUploadFile = async (socket: SocketServer, options: UploadFileOptions) => {
         const source = path.resolve(DataStorage.tmpDir, options.filePath);
-        if (this.penTestMode || (fs.existsSync(source) && /\.(?:cnc|nc|gcode)$/i.test(source)
-            && hasSpindleDisabledMarker(fs.readFileSync(source, 'utf8')))) {
-            socket.emit(SocketEvent.CompressUploadFile, { err: 'failed', text: 'Pen files require the validated Workspace start route.' });
+        if (this.penTestMode) {
+            socket.emit(SocketEvent.CompressUploadFile, {
+                err: 'failed',
+                text: 'Pen test mode blocks touchscreen transfers. Use Start on Luban for Pen jobs; restart in normal mode for other jobs.'
+            });
             return;
+        }
+        if (fs.existsSync(source) && /\.(?:cnc|nc|gcode)$/i.test(source)) {
+            const content = fs.readFileSync(source, 'utf8');
+            if (hasPenMarker(content) || hasSpindleDisabledMarker(content)) {
+                socket.emit(SocketEvent.CompressUploadFile, { err: 'failed', text: 'Pen files require the validated Workspace start route.' });
+                return;
+            }
         }
         // If it's relative path, we assuem it's in tmp directory
         if (!path.isAbsolute(options.filePath)) {
@@ -688,10 +706,15 @@ class ConnectionManager {
                 if (fs.existsSync(file)) {
                     const content = fs.readFileSync(file, 'utf8');
                     if (hasPenMarker(content) || hasSpindleDisabledMarker(content)) {
-                        if (!this.penTestMode || !(this.machineInstance instanceof ArtisanMachineInstance)
-                            || this.protocol !== NetworkProtocol.SacpOverTCP || this.connectionType !== ConnectionType.WiFi
-                            || headType !== 'cnc' || toolHead !== LEVEL_TWO_CNC_TOOLHEAD_FOR_SM2 || isRotate) {
-                            throw new Error('Pen export requires Artisan Wi-Fi and explicit unloaded Pen test mode.');
+                        if (!this.penTestMode) {
+                            throw new Error('Restart Luban with LUBAN_PEN_LIVE_TEST=1 to run an unloaded Pen test.');
+                        }
+                        if (!(this.machineInstance instanceof ArtisanMachineInstance)
+                            || this.protocol !== NetworkProtocol.SacpOverTCP || this.connectionType !== ConnectionType.WiFi) {
+                            throw new Error('Pen live tests require a connected Artisan using SACP over Wi-Fi.');
+                        }
+                        if (headType !== 'cnc' || toolHead !== LEVEL_TWO_CNC_TOOLHEAD_FOR_SM2 || isRotate) {
+                            throw new Error('Pen live tests require the 200W CNC module and flat workpiece.');
                         }
                         validatePenLiveFile(content);
                         penTest = true;
@@ -699,12 +722,13 @@ class ConnectionManager {
                 }
             }
             if (this.penTestMode && !penTest) {
-                throw new Error('Only validated Pen files may start in Pen test mode.');
+                throw new Error('Only validated Pen files may start in Pen test mode. Restart without LUBAN_PEN_LIVE_TEST for normal CNC jobs.');
             }
             if (penTest && !(await (this.channel as CncChannelInterface).spindleOff())) {
                 throw new Error('Spindle stop command failed; Pen start rejected.');
             }
         } catch (err) {
+            log.warn(`Job start rejected: ${err.message}`);
             socket.emit(SocketEvent.StartGCode, { msg: err.message, code: -1 });
             return;
         }
