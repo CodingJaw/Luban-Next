@@ -85,9 +85,8 @@ export function validatePenToolpath(path) {
     }
 }
 
-// Permit the dedicated Pen profile in Workspace without changing the existing
-// machine protocol or enabling spindle-disabled milling exports.
-export function canLoadPenWorkspaceFile(file) {
-    if (!file) return false;
-    return !file.spindleDisabledExportOnly || (file.type === 'cnc' && file.penPlotter === true);
+// Workspace loading is independent of the selected tool and spindle settings.
+// Legacy export-only metadata must not prevent loading a generated file.
+export function canLoadWorkspaceFile(file) {
+    return Boolean(file);
 }

@@ -1,5 +1,5 @@
 import { test } from 'tape';
-import { applyPenToolConfig, canLoadPenWorkspaceFile, preparePenProfile, validatePenToolpath } from '../src/shared/lib/penPlotter';
+import { applyPenToolConfig, canLoadWorkspaceFile, preparePenProfile, validatePenToolpath } from '../src/shared/lib/penPlotter';
 import GcodeGenerator from '../src/server/lib/GcodeGenerator/GcodeGenerator';
 import { percentToRpm, rpmToPercent, getCncSpindleMetadata } from '../src/shared/lib/cncSpindleSpeed';
 
@@ -110,12 +110,12 @@ test('Pen profile defaults and one-pass configuration', (t) => {
     t.end();
 });
 
-test('Workspace accepts dedicated Pen jobs without unblocking other spindle-disabled exports', (t) => {
-    t.equal(canLoadPenWorkspaceFile(null), false);
-    t.equal(canLoadPenWorkspaceFile({ type: 'cnc' }), true);
-    t.equal(canLoadPenWorkspaceFile({ type: 'laser' }), true);
-    t.equal(canLoadPenWorkspaceFile({ type: 'cnc', spindleDisabledExportOnly: true }), false);
-    t.equal(canLoadPenWorkspaceFile({ type: 'cnc', spindleDisabledExportOnly: true, penPlotter: true }), true);
-    t.equal(canLoadPenWorkspaceFile({ type: 'laser', spindleDisabledExportOnly: true, penPlotter: true }), false);
+test('Workspace accepts generated files regardless of tool or spindle metadata', (t) => {
+    t.equal(canLoadWorkspaceFile(null), false);
+    t.equal(canLoadWorkspaceFile({ type: 'cnc' }), true);
+    t.equal(canLoadWorkspaceFile({ type: 'laser' }), true);
+    t.equal(canLoadWorkspaceFile({ type: 'cnc', spindleDisabledExportOnly: true }), true);
+    t.equal(canLoadWorkspaceFile({ type: 'cnc', spindleDisabledExportOnly: true, penPlotter: true }), true);
+    t.equal(canLoadWorkspaceFile({ type: 'laser', spindleDisabledExportOnly: true, penPlotter: true }), true);
     t.end();
 });

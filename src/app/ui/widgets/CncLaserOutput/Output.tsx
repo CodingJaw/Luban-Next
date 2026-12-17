@@ -4,7 +4,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 
-import { canLoadPenWorkspaceFile } from '../../../../shared/lib/penPlotter';
+import { canLoadWorkspaceFile } from '../../../../shared/lib/penPlotter';
 
 import {
     DISPLAYED_TYPE_TOOLPATH,
@@ -120,7 +120,7 @@ const Output: React.FC<OutputViewProps> = (props) => {
     };
 
     const onLoadGcodeToWorkspace = useCallback(async () => {
-        if (!canLoadPenWorkspaceFile(gcodeFile)) {
+        if (!canLoadWorkspaceFile(gcodeFile)) {
             return;
         }
 
@@ -188,7 +188,7 @@ const Output: React.FC<OutputViewProps> = (props) => {
         <Menu>
             <Menu.Item
                 disabled={shouldRenderToolPaths || !hasModel || workflowState === 'running'
-                    || isGcodeGenerating || !canLoadPenWorkspaceFile(gcodeFile)}
+                    || isGcodeGenerating || !canLoadWorkspaceFile(gcodeFile)}
                 onClick={onLoadGcodeToWorkspace}
             >
                 <div className={classNames('align-c', 'padding-vertical-4')}>

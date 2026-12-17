@@ -7,7 +7,7 @@ import {
 } from 'three';
 import { v4 as uuid } from 'uuid';
 
-import { canLoadPenWorkspaceFile } from '../../../shared/lib/penPlotter';
+import { canLoadWorkspaceFile } from '../../../shared/lib/penPlotter';
 import api from '../../api';
 import {
     EPSILON,
@@ -195,7 +195,7 @@ const loadGcode = (gcodeFile: GCodeFileMetadata | null = null) => {
             return;
         }
 
-        if (connectionStatus !== CONNECTION_STATUS_CONNECTED || gcodeFile === null || gcodeFile.spindleDisabledExportOnly) {
+        if (connectionStatus !== CONNECTION_STATUS_CONNECTED || gcodeFile === null) {
             return;
         }
 
@@ -373,8 +373,7 @@ const renderGcodeFile = (
     shouldRenderGcode = false
 ) => {
     return async (dispatch, getState) => {
-        if (!canLoadPenWorkspaceFile(gcodeFile)) {
-            log.warn('Spindle-disabled experimental files are export-only; workspace loading blocked.');
+        if (!canLoadWorkspaceFile(gcodeFile)) {
             return;
         }
         const { shouldAutoPreviewGcode } = getState().machine;
