@@ -465,8 +465,10 @@ class SacpTcpChannel extends SacpChannelBase {
             }).then((res) => {
                 log.info(`start printing: ${res.response.result}`);
                 this.socket && this.socket.emit(eventName, {
-                    msg: '', res: null
+                    msg: res.response.result === 0 ? '' : 'Machine rejected job start', res: null
                 });
+            }).catch(err => {
+                this.socket && this.socket.emit(eventName, { msg: String(err), res: null });
             });
         });
         readStream.once('error', () => {

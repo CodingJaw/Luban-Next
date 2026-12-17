@@ -228,8 +228,7 @@ function ConfigValueBox({
                                                 && group.name === 'Carving Tool'
                                                 && definitionForManager?.settings
                                                     ?.tool_type
-                                                    ?.default_value
-                                                && definitionForManager.settings.tool_type.default_value !== 'pen' && (
+                                                    ?.default_value && (
                                                 <div>
                                                     <img
                                                         style={{
@@ -237,7 +236,9 @@ function ConfigValueBox({
                                                             height: 203,
                                                             marginLeft: 20
                                                         }}
-                                                        src={`/resources/images/cnc/tool-type-${definitionForManager?.settings?.tool_type?.default_value}.jpg`}
+                                                        src={definitionForManager.settings.tool_type.default_value === 'pen'
+                                                            ? '/resources/images/cnc/tool-type-pen.svg'
+                                                            : `/resources/images/cnc/tool-type-${definitionForManager.settings.tool_type.default_value}.jpg`}
                                                         alt=""
                                                     />
                                                 </div>

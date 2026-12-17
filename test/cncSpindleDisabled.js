@@ -1,4 +1,5 @@
 import { test } from 'tape';
+import { validatePenLiveFile } from '../src/shared/lib/penLiveTest';
 import { applyPenToolConfig, preparePenProfile, validatePenToolpath } from '../src/shared/lib/penPlotter';
 import GcodeGenerator from '../src/server/lib/GcodeGenerator/GcodeGenerator';
 import { percentToRpm, rpmToPercent, getCncSpindleMetadata } from '../src/shared/lib/cncSpindleSpeed';
@@ -107,5 +108,19 @@ test('Pen profile defaults and one-pass configuration', (t) => {
     t.throws(() => validatePenToolpath({ ...penPath, gcodeConfig: { ...config, targetDepth: 2 } }), /Invalid pen/);
     t.deepEqual(new GcodeGenerator().parseAsCNC(toolPath, { penPlotter: true, spindleEnabled: true, spindleSpeed: 100, workSpeed: 600 }),
         ['M5', 'G90', 'G1 X10.00 Y20.00 F600', 'M5', 'M5']);
+    t.end();
+});
+
+test('unloaded Pen live test accepts only restricted flat Artisan motion', (t) => {
+    const file = [';header_type: cnc', ';machine: A400', ';tool_head: levelTwoCNCToolheadForSM2', ';is_rotate: false',
+        ';pen_plotter: true', ';spindle_disabled_export_only: true', ';spindle_speed(%): 0', 'M5', 'G90', 'G21',
+        'G0 Z5 F1500', 'G0 X20 Y20', 'G1 Z-0.1 F60', 'G1 X25 F900', 'G0 Z3', 'M5'].join('\n');
+    t.equal(validatePenLiveFile(file), true);
+    t.throws(() => validatePenLiveFile(file.replace('G1 X25 F900', 'M3 P25')), /Unsupported command/);
+    t.throws(() => validatePenLiveFile(file.replace('G1 X25 F900', 'G0 X25')), /rapid XY/);
+    t.throws(() => validatePenLiveFile(file.replace('Z-0.1', 'Z-2')), /Pen test Z/);
+    t.throws(() => validatePenLiveFile(file.replace('G90', 'G91')), /Unsupported command/);
+    t.throws(() => validatePenLiveFile(file.replace(';pen_plotter: true', ';pen_plotter: false')), /Not a marked/);
+    t.throws(() => validatePenLiveFile(file.replace('G1 X25 F900', 'G1 X25 F2000')), /feed exceeds/);
     t.end();
 });

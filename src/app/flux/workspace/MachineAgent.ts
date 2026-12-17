@@ -200,12 +200,12 @@ export class MachineAgent extends EventEmitter {
 
         controller
             .emitEvent(SocketEvent.StartGCode, args)
-            .once(SocketEvent.StartGCode, ({ msg, code }) => {
+            .once(SocketEvent.StartGCode, ({ msg, code, err, text }) => {
                 dispatch(baseActions.updateState({
-                    isSendedOnWifi: true
+                    isSendedOnWifi: !msg && !err
                 }));
-                if (msg) {
-                    callback && callback({ msg, code });
+                if (msg || err) {
+                    callback && callback({ msg: msg || text || String(err), code });
                     return;
                 }
                 if (this.isNetworkedMachine) {
