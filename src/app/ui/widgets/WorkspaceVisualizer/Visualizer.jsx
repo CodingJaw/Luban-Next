@@ -350,7 +350,7 @@ class Visualizer extends React.PureComponent {
                             } else {
                                 modalSmallHOC({
                                     title: i18n._(`Error ${code}`),
-                                    text: msg || i18n._('key-Workspace/Page-Unable to start the job.'),
+                                    text: i18n._('key-Workspace/Page-Unable to start the job.'),
                                     img: IMAGE_WIFI_ERROR
                                 });
                             }
@@ -384,7 +384,7 @@ class Visualizer extends React.PureComponent {
                         } else {
                             modalSmallHOC({
                                 title: i18n._(`Error ${code}`),
-                                text: msg || i18n._('key-Workspace/Page-Unable to resume the job.'),
+                                text: i18n._('key-Workspace/Page-Unable to resume the job.'),
                                 img: IMAGE_WIFI_ERROR
                             });
                         }

@@ -52,7 +52,6 @@ import SacpChannelBase from './channels/SacpChannel';
 import { L2WLaserToolModule } from '../../../app/machines/snapmaker-2-toolheads';
 import { octo } from './adaptor/Octo';
 import { buildSetWorkOriginGcode } from './setWorkOriginGcode';
-import { hasPenMarker, hasSpindleDisabledMarker, validatePenLiveFile } from '../../../shared/lib/penLiveTest';
 
 const log = logger('lib:ConnectionManager');
 
@@ -119,8 +118,6 @@ class ConnectionManager {
     private machineInstance: MachineInstance = null;
 
     private scheduledTasksHandle;
-
-    private penTestMode = process.env.LUBAN_PEN_LIVE_TEST === '1';
 
     /**
      * Get protocol currently used.
@@ -420,10 +417,6 @@ class ConnectionManager {
     public executeGcode = async (socket: SocketServer, options: ExecuteGCodeOptions) => {
         const { gcode } = options;
         log.info(`executeGcode: ${gcode}`);
-        if (this.penTestMode && !/^M5\s*;?\s*$/i.test(gcode.trim())) {
-            socket.emit('connection:executeGcode', { err: -1, gcode, reply: 'Raw G-code blocked in Pen test mode.' });
-            return;
-        }
 
         const { result, text } = await this.channel.executeGcode(gcode);
         if (result === 0) {
@@ -444,9 +437,6 @@ class ConnectionManager {
     public executeCmd = async (socket: SocketServer, options) => {
         const { gcode, context, cmd = 'gcode' } = options;
 
-        if (this.penTestMode) {
-            return;
-        }
         // Only used by TextSerialChannel
         (this.channel as TextSerialChannel).command(socket, {
             cmd: cmd,
@@ -580,21 +570,6 @@ class ConnectionManager {
      * Upload file to machine.
      */
     public uploadFile = async (socket: SocketServer, options: UploadFileOptions) => {
-        const source = path.resolve(DataStorage.tmpDir, options.filePath);
-        if (this.penTestMode) {
-            socket.emit(SocketEvent.UploadFile, {
-                err: 'failed',
-                text: 'Pen test mode blocks touchscreen transfers. Use Start on Luban for Pen jobs; restart in normal mode for other jobs.'
-            });
-            return;
-        }
-        if (fs.existsSync(source) && /\.(?:cnc|nc|gcode)$/i.test(source)) {
-            const content = fs.readFileSync(source, 'utf8');
-            if (hasPenMarker(content) || hasSpindleDisabledMarker(content)) {
-                socket.emit(SocketEvent.UploadFile, { err: 'failed', text: 'Pen files require the validated Workspace start route.' });
-                return;
-            }
-        }
         // If using relative path, we assuem it's in tmp directory
         if (!options.filePath.startsWith('/')) {
             options.filePath = path.resolve(`${DataStorage.tmpDir}/${options.filePath}`);
@@ -626,21 +601,6 @@ class ConnectionManager {
      * - ControllerEvent.CompressUploadFile
      */
     public compressUploadFile = async (socket: SocketServer, options: UploadFileOptions) => {
-        const source = path.resolve(DataStorage.tmpDir, options.filePath);
-        if (this.penTestMode) {
-            socket.emit(SocketEvent.CompressUploadFile, {
-                err: 'failed',
-                text: 'Pen test mode blocks touchscreen transfers. Use Start on Luban for Pen jobs; restart in normal mode for other jobs.'
-            });
-            return;
-        }
-        if (fs.existsSync(source) && /\.(?:cnc|nc|gcode)$/i.test(source)) {
-            const content = fs.readFileSync(source, 'utf8');
-            if (hasPenMarker(content) || hasSpindleDisabledMarker(content)) {
-                socket.emit(SocketEvent.CompressUploadFile, { err: 'failed', text: 'Pen files require the validated Workspace start route.' });
-                return;
-            }
-        }
         // If it's relative path, we assuem it's in tmp directory
         if (!path.isAbsolute(options.filePath)) {
             options.filePath = path.resolve(`${DataStorage.tmpDir}/${options.filePath}`);
@@ -684,10 +644,6 @@ class ConnectionManager {
      * Only for toolhead printing action (laser/cnc/3dp)
      */
     public startGcodeAction = async (socket: SocketServer, options) => {
-        if (this.penTestMode || options?.penPlotter || options?.spindleDisabledExportOnly) {
-            socket.emit(SocketEvent.StartGCode, { msg: 'Use the validated Workspace Pen start route.', code: -1 });
-            return;
-        }
         log.info('gcode action begin');
         this.channel.startGcode(options);
     };
@@ -697,41 +653,6 @@ class ConnectionManager {
             headType, isRotate, toolHead, isLaserPrintAutoMode, materialThickness, laserFocalLength, renderName, eventName, materialThicknessSource
         } = options;
 
-        // Inspect the actual server file, rather than trusting client metadata.
-        let penTest = false;
-        try {
-            const { uploadName } = options;
-            if (uploadName && path.basename(uploadName) === uploadName) {
-                const file = path.join(DataStorage.tmpDir, uploadName);
-                if (fs.existsSync(file)) {
-                    const content = fs.readFileSync(file, 'utf8');
-                    if (hasPenMarker(content) || hasSpindleDisabledMarker(content)) {
-                        if (!this.penTestMode) {
-                            throw new Error('Restart Luban with LUBAN_PEN_LIVE_TEST=1 to run an unloaded Pen test.');
-                        }
-                        if (!(this.machineInstance instanceof ArtisanMachineInstance)
-                            || this.protocol !== NetworkProtocol.SacpOverTCP || this.connectionType !== ConnectionType.WiFi) {
-                            throw new Error('Pen live tests require a connected Artisan using SACP over Wi-Fi.');
-                        }
-                        if (headType !== 'cnc' || toolHead !== LEVEL_TWO_CNC_TOOLHEAD_FOR_SM2 || isRotate) {
-                            throw new Error('Pen live tests require the 200W CNC module and flat workpiece.');
-                        }
-                        validatePenLiveFile(content);
-                        penTest = true;
-                    }
-                }
-            }
-            if (this.penTestMode && !penTest) {
-                throw new Error('Only validated Pen files may start in Pen test mode. Restart without LUBAN_PEN_LIVE_TEST for normal CNC jobs.');
-            }
-            if (penTest && !(await (this.channel as CncChannelInterface).spindleOff())) {
-                throw new Error('Spindle stop command failed; Pen start rejected.');
-            }
-        } catch (err) {
-            log.warn(`Job start rejected: ${err.message}`);
-            socket.emit(SocketEvent.StartGCode, { msg: err.message, code: -1 });
-            return;
-        }
         if (this.connectionType === ConnectionType.WiFi) {
             const { uploadName, background, size, workPosition, originOffset, useABPosition } = options;
             const gcodeFilePath = `${DataStorage.tmpDir}/${uploadName}`;
@@ -822,26 +743,16 @@ class ConnectionManager {
                         socket.emit(SocketEvent.StartGCode, { err: 'failed', text: 'Failed to set work position before starting; job aborted.' });
                         return;
                     }
-                    this.channel.uploadGcodeFile(gcodeFilePath, headType, renderName, async (msg, uploaded) => {
+                    this.channel.uploadGcodeFile(gcodeFilePath, headType, renderName, (msg) => {
                         log.info(`uploadGcodeFile result: ${msg}`);
-                        if (msg || (penTest && !uploaded)) {
-                            socket.emit(SocketEvent.StartGCode, { msg: msg || 'Failed to upload file', code: -1, err: 'failed' });
+                        if (msg) {
+                            socket.emit(SocketEvent.StartGCode, { err: 'failed', text: msg || 'Failed to upload file' });
                             // FIXME: Add abort message
                             return;
-                        }
-                        if (penTest) {
-                            try {
-                                if (!(await (this.channel as CncChannelInterface).spindleOff())) {
-                                    throw new Error('Spindle stop failed after upload.');
-                                }
-                            } catch (err) {
-                                socket.emit(SocketEvent.StartGCode, { msg: err.message, code: -1 });
-                                return;
-                            }
                         } else {
                             socket.emit(SocketEvent.StartGCode, { err: null, text: '' });
                         }
-                        this.channel.startGcode({ ...options, penTest });
+                        this.channel.startGcode(options);
                     });
                 })
                 .catch((e) => {
@@ -925,11 +836,6 @@ G1 Z${pos.z}
     };
 
     public resumeGcode = async (socket: SocketServer, options, callback) => {
-        if (this.penTestMode || options?.gcodeFile?.penPlotter) {
-            const response = { msg: 'Pen test resume is blocked. Stop the job instead.', code: -1 };
-            socket.emit(SocketEvent.ResumeGCode, response);
-            return;
-        }
         if (includes([NetworkProtocol.SacpOverTCP, NetworkProtocol.SacpOverUDP, SerialPortProtocol.SacpOverSerialPort], this.protocol)) {
             const success = await this.channel.resumeGcode(callback);
             if (success) {
@@ -1450,21 +1356,6 @@ M3`;
     };
 
     public setSpindleSpeed = async (socket: SocketServer, options) => {
-        if (this.penTestMode) {
-            socket.emit(SocketEvent.SetSpindleSpeed, { err: true });
-            return;
-        }
-        if (options.percent !== undefined) {
-            const { percent } = options;
-            let success = false;
-            if (this.machineInstance instanceof ArtisanMachineInstance && this.protocol === NetworkProtocol.SacpOverTCP
-                && Number.isInteger(percent) && percent >= 0 && percent <= 100) {
-                const channel = this.channel as CncChannelInterface;
-                success = percent === 0 ? await channel.spindleOff() : await channel.setSpindleSpeedPercentage(percent);
-            }
-            socket.emit(SocketEvent.SetSpindleSpeed, { err: !success, percent });
-            return;
-        }
         if (includes([NetworkProtocol.SacpOverTCP, NetworkProtocol.HTTP, SerialPortProtocol.SacpOverSerialPort, SerialPortProtocol.PlainText], this.protocol)) {
             const { speed } = options;
             const success = await (this.channel as CncChannelInterface).setSpindleSpeed(speed);
@@ -1477,26 +1368,7 @@ M3`;
     };
 
     public switchCNC = async (socket: SocketServer, options) => {
-        const { headStatus, speed, toolHead, percent } = options;
-        if (this.penTestMode) {
-            const success = headStatus && await (this.channel as CncChannelInterface).spindleOff();
-            socket.emit(SocketEvent.SwitchCNC, { err: success ? 0 : 1 });
-            return;
-        }
-        if (percent !== undefined) {
-            let success = false;
-            if (this.machineInstance instanceof ArtisanMachineInstance && this.protocol === NetworkProtocol.SacpOverTCP
-                && Number.isInteger(percent) && percent >= 0 && percent <= 100) {
-                const channel = this.channel as CncChannelInterface;
-                if (headStatus || percent === 0) {
-                    success = await channel.spindleOff();
-                } else if (await channel.setSpindleSpeedPercentage(percent)) {
-                    success = await channel.spindleOn();
-                }
-            }
-            socket.emit(SocketEvent.SwitchCNC, { err: success ? 0 : 1 });
-            return;
-        }
+        const { headStatus, speed, toolHead } = options;
         if (includes([NetworkProtocol.SacpOverTCP, NetworkProtocol.HTTP, SerialPortProtocol.SacpOverSerialPort, SerialPortProtocol.PlainText], this.protocol)) {
             if (speed) {
                 if (toolHead === LEVEL_TWO_CNC_TOOLHEAD_FOR_SM2) {

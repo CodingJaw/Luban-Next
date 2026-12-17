@@ -345,16 +345,17 @@ const WifiTransport: React.FC<FileTransferViewProps> = (props) => {
      * Start to send G-code File.
      */
     const onStartToSendFile = useCallback(() => {
-        const find = gcodeFiles.find(v => v.uploadName === selectFileName);
-        if (!find || find.spindleDisabledExportOnly || find.penPlotter) {
-            return;
-        }
         const isSendingFile = modalSmallHOC({
             title: i18n._('key-Workspace/WifiTransport-Sending File'),
             text: i18n._('key-Workspace/WifiTransport-Sending file. Please wait…'),
             iconColor: '#4CB518',
             img: 'WarningTipsProgress'
         }).ref;
+
+        const find = gcodeFiles.find(v => v.uploadName === selectFileName);
+        if (!find) {
+            return;
+        }
 
         controller
             .emitEvent(SocketEvent.UploadFile, {
@@ -384,10 +385,7 @@ const WifiTransport: React.FC<FileTransferViewProps> = (props) => {
     const selectedFile = _.find(gcodeFiles, { uploadName: selectFileName });
 
     const canStartPrint = useMemo(() => {
-        if (!hasFile || !selectedFile || (selectedFile.spindleDisabledExportOnly && !selectedFile.penPlotter)) {
-            return false;
-        }
-        if (selectedFile.penPlotter && (!isNetworkConnected || headType !== HEAD_CNC || isRotate)) {
+        if (!hasFile || !selectedFile) {
             return false;
         }
 
@@ -406,9 +404,9 @@ const WifiTransport: React.FC<FileTransferViewProps> = (props) => {
 
         // workflow status
         return includes([WorkflowStatus.Idle], workflowStatus);
-    }, [hasFile, selectedFile, isConnected, connectionType, activeMachineToolOptions, workflowStatus, isNetworkConnected, headType, isRotate]);
+    }, [hasFile, selectedFile, isConnected, connectionType, activeMachineToolOptions, workflowStatus]);
 
-    const canSend = hasFile && selectedFile && isNetworkConnected && !selectedFile.spindleDisabledExportOnly && !selectedFile.penPlotter;
+    const canSend = hasFile && selectedFile && isNetworkConnected;
 
     const selectedGCodeFile = gcodeFiles[selectFileIndex >= 0 ? selectFileIndex : 0];
 
@@ -535,12 +533,6 @@ const WifiTransport: React.FC<FileTransferViewProps> = (props) => {
                         {i18n._('Start on Luban')}
                     </Button>
                 </div>
-                {selectedFile?.penPlotter && (
-                    <p className="margin-top-8">Pen test: use Start on Luban over Artisan Wi-Fi. Touchscreen file transfer is disabled.</p>
-                )}
-                {selectedFile?.spindleDisabledExportOnly && !selectedFile.penPlotter && (
-                    <p className="margin-top-8">Spindle-disabled CNC file is export only. Select a Pen profile for live tests.</p>
-                )}
             </div>
 
             {/* Laser Start Job Modal */}

@@ -13,10 +13,9 @@ import EditComponent from '../../components/EditComponent';
 import Switch from '../../components/Switch';
 import WorkSpeed from './WorkSpeed';
 import AttributeContainer from './components/AttributeContainer';
-import { SnapmakerA150Machine, SnapmakerA250Machine, SnapmakerA350Machine, SnapmakerArtisanMachine } from '../../../machines';
-import ArtisanCnc from './ArtisanCnc';
+import { SnapmakerA150Machine, SnapmakerA250Machine, SnapmakerA350Machine } from '../../../machines';
 
-const LegacyCNC: React.FC = () => {
+const CNC: React.FC = () => {
     const { toolHead } = useSelector((state: RootState) => state.workspace);
     const dispatch = useDispatch();
 
@@ -145,14 +144,6 @@ const LegacyCNC: React.FC = () => {
             }
         </div>
     );
-};
-
-const CNC: React.FC = () => {
-    const { activeMachine, toolHead } = useSelector((state: RootState) => state.workspace);
-    if (activeMachine?.identifier === SnapmakerArtisanMachine.identifier && toolHead === LEVEL_TWO_CNC_TOOLHEAD_FOR_SM2) {
-        return <ArtisanCnc />;
-    }
-    return <LegacyCNC />;
 };
 
 export default CNC;
