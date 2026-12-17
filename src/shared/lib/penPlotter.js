@@ -84,9 +84,3 @@ export function validatePenToolpath(path) {
         throw new Error('Invalid pen settings: spindle must be off, one pass, positive depth/width/spacing and safe lift heights.');
     }
 }
-
-// Workspace loading is independent of the selected tool and spindle settings.
-// Legacy export-only metadata must not prevent loading a generated file.
-export function canLoadWorkspaceFile(file) {
-    return Boolean(file);
-}

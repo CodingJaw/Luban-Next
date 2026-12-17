@@ -98,7 +98,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
         return sendMessage({ status: 'fail', value: `Unsupported type: ${headType}` });
     }
 
-    // Experimental export-only mode: no mixed jobs, tool changes, or rotary paths.
+    // Spindle-off jobs currently support a single flat vector toolpath.
     const spindleDisabled = headType === 'cnc' && toolPaths.some((toolPath) => (
         toolPath.gcodeConfig?.penPlotter === true || toolPath.gcodeConfig?.spindleEnabled === false || toolPath.gcodeConfig?.spindleSpeed === 0
     ));
@@ -116,8 +116,8 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
         }
     }
     if (spindleDisabled && (toolPaths.length !== 1 || toolPaths[0].materials?.isRotate
-        || toolPaths[0].type !== 'vector' || (!penPlotter && toolPaths[0].gcodeConfig?.pathType !== 'path'))) {
-        return sendMessage({ status: 'fail', value: 'Spindle-disabled export requires one flat vector toolpath (Pen allows Outline and Fill).'});
+        || toolPaths[0].type !== 'vector' || !['path', 'outline', 'pocket'].includes(toolPaths[0].gcodeConfig?.pathType))) {
+        return sendMessage({ status: 'fail', value: 'Spindle-off jobs require one flat vector toolpath: On the Path, Outline or Fill.' });
     }
 
     const suffix = headType === 'laser' ? '.nc' : '.cnc';
@@ -147,7 +147,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
             const toolPathObj = JSON.parse(data);
             if (spindleDisabled && toolPathObj.isRotate) {
                 writeStream.end();
-                return sendMessage({ status: 'fail', value: 'Spindle-disabled export does not support rotary toolpaths.' });
+                return sendMessage({ status: 'fail', value: 'Spindle-off jobs do not support rotary toolpaths.' });
             }
 
             const gcodeGenerator = new GcodeGenerator();
@@ -248,7 +248,6 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
     const headerGcodes = [];
     let headerStart = ';Header Start\n'
         + `;header_type: ${headType}\n`
-        + (spindleDisabled ? ';spindle_disabled_export_only: true\n' : '')
         + (penPlotter ? ';pen_plotter: true\n' : '')
         + (cncSpindle ? `;spindle_speed(%): ${cncSpindle.power}\n` : '')
         + `;tool_head: ${toolHead}\n`

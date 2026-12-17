@@ -76,7 +76,7 @@ class CncParameters extends PureComponent {
         const isPen = activeToolDefinition?.settings?.tool_type?.default_value === 'pen';
         const spindleEnabled = !isPen && activeToolDefinition?.settings?.spindle_enabled?.default_value !== false;
         const spindleSpeed = isPen ? 0 : (activeToolDefinition?.settings?.spindle_speed?.default_value ?? 100);
-        const canDisableSpindle = isSVG && !isRotate && pathType === 'path';
+        const canDisableSpindle = isSVG && !isRotate;
 
         const gcodeDefinition = cloneDeep(CNC_DEFAULT_GCODE_PARAMETERS_DEFINITION);
         Object.keys(gcodeDefinition).forEach((key) => {
@@ -363,12 +363,6 @@ class CncParameters extends PureComponent {
                                     disabled={!spindleEnabled}
                                     onChange={(value) => this.props.updateToolConfig('spindle_speed', value)}
                                 />
-                                {(!spindleEnabled || spindleSpeed === 0) && (
-                                    <p style={{ color: '#a15c00', lineHeight: '18px' }}>
-                                        {isPen ? 'Pen profile: one flat vector path, outline or fill; one pass. Stroke width is set in Tool Manager.' : 'Use one flat On the Path toolpath.'}
-                                        {' Experimental spindle-off operation: verify clearance and spindle state with an unloaded test.'}
-                                    </p>
-                                )}
                             </div>
                         )}
                         {isPen && (

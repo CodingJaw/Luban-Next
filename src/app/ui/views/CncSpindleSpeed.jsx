@@ -73,9 +73,6 @@ export default function CncSpindleSpeed({ value, disabled, onChange }) {
                     Low speed requested. Actual RPM may be limited by the CNC module.
                 </p>
             )}
-            {!disabled && percent === 0 && (
-                <p style={{ color: '#a15c00', lineHeight: '18px' }}>Zero means spindle off; experimental export only.</p>
-            )}
             {disabled && <p>Rotation disabled; saved speed retained.</p>}
         </div>
     );

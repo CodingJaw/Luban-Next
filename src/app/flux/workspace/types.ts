@@ -35,8 +35,6 @@ export type GCodeFileMetadata = {
 
     thumbnail: string;
     type: string;
-    spindleDisabledExportOnly?: boolean;
-    penPlotter?: boolean;
     // eslint-disable-next-line camelcase
     tool_head?: string;
 
