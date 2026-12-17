@@ -366,7 +366,9 @@ class CncParameters extends PureComponent {
                                 {(!spindleEnabled || spindleSpeed === 0) && (
                                     <p style={{ color: '#a15c00', lineHeight: '18px' }}>
                                         {isPen ? 'Pen profile: one flat vector path, outline or fill; one pass. Stroke width is set in Tool Manager.' : 'Use one flat On the Path toolpath.'}
-                                        {' Experimental export only. Do not run on the machine or install the pen holder yet.'}
+                                        {isPen
+                                            ? ' Experimental Workspace testing: remove the pen holder for unloaded tests.'
+                                            : ' Experimental export only. Do not run on the machine or install the pen holder yet.'}
                                     </p>
                                 )}
                             </div>

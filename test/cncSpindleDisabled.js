@@ -1,5 +1,5 @@
 import { test } from 'tape';
-import { applyPenToolConfig, preparePenProfile, validatePenToolpath } from '../src/shared/lib/penPlotter';
+import { applyPenToolConfig, canLoadPenWorkspaceFile, preparePenProfile, validatePenToolpath } from '../src/shared/lib/penPlotter';
 import GcodeGenerator from '../src/server/lib/GcodeGenerator/GcodeGenerator';
 import { percentToRpm, rpmToPercent, getCncSpindleMetadata } from '../src/shared/lib/cncSpindleSpeed';
 
@@ -107,5 +107,15 @@ test('Pen profile defaults and one-pass configuration', (t) => {
     t.throws(() => validatePenToolpath({ ...penPath, gcodeConfig: { ...config, targetDepth: 2 } }), /Invalid pen/);
     t.deepEqual(new GcodeGenerator().parseAsCNC(toolPath, { penPlotter: true, spindleEnabled: true, spindleSpeed: 100, workSpeed: 600 }),
         ['M5', 'G90', 'G1 X10.00 Y20.00 F600', 'M5', 'M5']);
+    t.end();
+});
+
+test('Workspace accepts dedicated Pen jobs without unblocking other spindle-disabled exports', (t) => {
+    t.equal(canLoadPenWorkspaceFile(null), false);
+    t.equal(canLoadPenWorkspaceFile({ type: 'cnc' }), true);
+    t.equal(canLoadPenWorkspaceFile({ type: 'laser' }), true);
+    t.equal(canLoadPenWorkspaceFile({ type: 'cnc', spindleDisabledExportOnly: true }), false);
+    t.equal(canLoadPenWorkspaceFile({ type: 'cnc', spindleDisabledExportOnly: true, penPlotter: true }), true);
+    t.equal(canLoadPenWorkspaceFile({ type: 'laser', spindleDisabledExportOnly: true, penPlotter: true }), false);
     t.end();
 });

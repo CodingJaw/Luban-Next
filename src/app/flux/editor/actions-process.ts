@@ -666,6 +666,7 @@ export const processActions = {
                 renderGcodeFileName: renderGcodeFileName,
                 type: gcodeFile.header[';header_type'],
                 spindleDisabledExportOnly: String(gcodeFile.header[';spindle_disabled_export_only']) === 'true',
+                penPlotter: String(gcodeFile.header[';pen_plotter']) === 'true',
                 work_speed: gcodeFile.header[';work_speed(mm/minute)'],
                 estimated_time: gcodeFile.header[';estimated_time(s)'],
 

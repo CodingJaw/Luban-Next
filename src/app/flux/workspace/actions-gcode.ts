@@ -7,6 +7,7 @@ import {
 } from 'three';
 import { v4 as uuid } from 'uuid';
 
+import { canLoadPenWorkspaceFile } from '../../../shared/lib/penPlotter';
 import api from '../../api';
 import {
     EPSILON,
@@ -70,6 +71,7 @@ const uploadGcodeFile = (file: File) => {
 
             type: header[';header_type'],
             spindleDisabledExportOnly: String(header[';spindle_disabled_export_only']) === 'true',
+            penPlotter: String(header[';pen_plotter']) === 'true',
             tool_head: header[';tool_head'],
             nozzle_temperature: header[';nozzle_temperature(°C)'],
             build_plate_temperature: header[';build_plate_temperature(°C)'],
@@ -371,7 +373,7 @@ const renderGcodeFile = (
     shouldRenderGcode = false
 ) => {
     return async (dispatch, getState) => {
-        if (gcodeFile?.spindleDisabledExportOnly) {
+        if (!canLoadPenWorkspaceFile(gcodeFile)) {
             log.warn('Spindle-disabled experimental files are export-only; workspace loading blocked.');
             return;
         }

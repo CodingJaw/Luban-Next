@@ -1,4 +1,5 @@
 import classNames from 'classnames';
+import { canLoadPenWorkspaceFile } from '../../../../shared/lib/penPlotter';
 import { noop } from 'lodash';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -118,7 +119,7 @@ const Output: React.FC<OutputViewProps> = (props) => {
     };
 
     const onLoadGcodeToWorkspace = useCallback(async () => {
-        if (gcodeFile === null || gcodeFile.spindleDisabledExportOnly) {
+        if (!canLoadPenWorkspaceFile(gcodeFile)) {
             return;
         }
 
@@ -185,7 +186,8 @@ const Output: React.FC<OutputViewProps> = (props) => {
     const menu = (
         <Menu>
             <Menu.Item
-                disabled={shouldRenderToolPaths || !hasModel || workflowState === 'running' || isGcodeGenerating || gcodeFile === null || gcodeFile?.spindleDisabledExportOnly}
+                disabled={shouldRenderToolPaths || !hasModel || workflowState === 'running'
+                    || isGcodeGenerating || !canLoadPenWorkspaceFile(gcodeFile)}
                 onClick={onLoadGcodeToWorkspace}
             >
                 <div className={classNames('align-c', 'padding-vertical-4')}>

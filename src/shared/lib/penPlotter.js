@@ -84,3 +84,10 @@ export function validatePenToolpath(path) {
         throw new Error('Invalid pen settings: spindle must be off, one pass, positive depth/width/spacing and safe lift heights.');
     }
 }
+
+// Permit the dedicated Pen profile in Workspace without changing the existing
+// machine protocol or enabling spindle-disabled milling exports.
+export function canLoadPenWorkspaceFile(file) {
+    if (!file) return false;
+    return !file.spindleDisabledExportOnly || (file.type === 'cnc' && file.penPlotter === true);
+}
