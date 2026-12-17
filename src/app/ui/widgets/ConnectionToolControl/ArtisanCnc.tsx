@@ -9,7 +9,14 @@ import Switch from '../../components/Switch';
 import WorkSpeed from './WorkSpeed';
 
 const ArtisanCnc: React.FC = () => {
-    const { cncCurrentSpindleSpeed, cncTargetSpindleSpeed, toolHead, workflowStatus, gcodeFile, connectionType } = useSelector((state: RootState) => state.workspace);
+    const {
+        cncCurrentSpindleSpeed,
+        cncTargetSpindleSpeed,
+        toolHead,
+        workflowStatus,
+        gcodeFile,
+        connectionType
+    } = useSelector((state: RootState) => state.workspace);
     const [percent, setPercent] = useState(Math.max(0, Math.min(100, Math.round((cncTargetSpindleSpeed || 18000) / 180))));
     const [message, setMessage] = useState('');
     const [busy, setBusy] = useState(false);
