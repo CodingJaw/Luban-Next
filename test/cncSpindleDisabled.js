@@ -102,7 +102,9 @@ test('Pen profile defaults and one-pass configuration', (t) => {
         config.pathType = pathType;
         t.doesNotThrow(() => validatePenToolpath(penPath));
     }
-    t.throws(() => validatePenToolpath({ ...penPath, materials: { isRotate: true } }), /flat vector/);
+    t.doesNotThrow(() => validatePenToolpath({ ...penPath, materials: { isRotate: true, diameter: 50 } }));
+    t.throws(() => validatePenToolpath({ ...penPath, materials: { isRotate: true } }), /positive cylinder diameter/);
+    t.throws(() => validatePenToolpath({ ...penPath, materials: { isRotate: true, diameter: 0.2 } }), /less than its radius/);
     t.throws(() => validatePenToolpath({ ...penPath, gcodeConfig: { ...config, spindleEnabled: true } }), /Invalid pen/);
     t.throws(() => validatePenToolpath({ ...penPath, gcodeConfig: { ...config, targetDepth: 2 } }), /Invalid pen/);
     t.deepEqual(new GcodeGenerator().parseAsCNC(toolPath, { penPlotter: true, spindleEnabled: true, spindleSpeed: 100, workSpeed: 600 }),
@@ -133,7 +135,43 @@ test('Multiple spindle-off vector toolpaths', (t) => {
     const on = { ...path, gcodeConfig: { ...path.gcodeConfig, spindleEnabled: true } };
     t.throws(() => validateCncSpindleOffToolpaths([path, on]), /spindle-on and spindle-off/);
     t.throws(() => validateCncSpindleOffToolpaths([on, path]), /spindle-on and spindle-off/);
-    t.throws(() => validateCncSpindleOffToolpaths([path, { ...path, type: 'image' }]), /flat vector/);
-    t.throws(() => validateCncSpindleOffToolpaths([path, { ...path, materials: { isRotate: true } }]), /flat vector/);
+    t.throws(() => validateCncSpindleOffToolpaths([path, { ...path, type: 'image' }]), /vector toolpaths/);
+    t.throws(() => validateCncSpindleOffToolpaths([path, { ...path, materials: { isRotate: true } }]), /same flat or rotary/);
+    t.end();
+});
+
+test('Rotary spindle-off jobs preserve cylindrical B/Y/Z movement', (t) => {
+    const rotary = {
+        type: 'vector',
+        materials: { isRotate: true, diameter: 50 },
+        toolParams: { toolDiameter: 0.5 },
+        gcodeConfig: { pathType: 'path', stepDown: 0.1, stepOver: 0.4, safetyHeight: 3, stopHeight: 5, workSpeed: 600 }
+    };
+    applyPenToolConfig(rotary.gcodeConfig, rotary.toolParams, true);
+    for (const pathType of ['path', 'outline', 'pocket']) {
+        const path = { ...rotary, gcodeConfig: { ...rotary.gcodeConfig, pathType } };
+        t.doesNotThrow(() => validatePenToolpath(path));
+        t.doesNotThrow(() => validateCncSpindleOffToolpaths([rotary, path]));
+    }
+    t.throws(() => validateCncSpindleOffToolpaths([{ ...rotary, materials: { isRotate: true, diameter: 0 } }]), /positive cylinder diameter/);
+    t.throws(() => validateCncSpindleOffToolpaths([rotary, { ...rotary, materials: { isRotate: true, diameter: 60 } }]), /common positive cylinder diameter/);
+    const rotaryToolPath = {
+        headType: 'cnc',
+        isRotate: true,
+        diameter: 50,
+        rotationB: 15,
+        positionY: 4,
+        data: [
+            { G: 90 }, { M: 3, P: 100 }, { G: 0, Z: 30 },
+            { G: 0, B: 0, Y: 0 }, { G: 0, Z: 28 }, { G: 1, Z: 24.9 },
+            { G: 1, B: 90, Y: 10, F: 'workSpeed' },
+            { G: 0, Z: 30 }, { M: 5 }
+        ]
+    };
+    const lines = new GcodeGenerator().parseAsCNC(rotaryToolPath, rotary.gcodeConfig);
+    t.deepEqual(lines, [
+        'M5', 'G90', 'G0 Z30.00', 'G0 B15.00 Y4.00', 'G0 Z28.00', 'G1 Z24.90',
+        'G1 B105.00 Y14.00 F600', 'G0 Z30.00', 'M5', 'M5'
+    ]);
     t.end();
 });

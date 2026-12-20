@@ -147,9 +147,15 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
             const toolPathFilePath = `${process.env.Tmpdir}/${toolPathFiles[j]}`;
             const data = fs.readFileSync(toolPathFilePath, 'utf8');
             const toolPathObj = JSON.parse(data);
-            if (spindleDisabled && toolPathObj.isRotate) {
-                writeStream.end();
-                return sendMessage({ status: 'fail', value: 'Spindle-off jobs do not support rotary toolpaths.' });
+            if (spindleDisabled) {
+                const expectedRotary = Boolean(toolPath.materials?.isRotate);
+                const generatedDiameter = Number(toolPathObj.diameter);
+                if (Boolean(toolPathObj.isRotate) !== expectedRotary || (expectedRotary
+                    && (!Number.isFinite(generatedDiameter) || generatedDiameter <= 0
+                        || Math.abs(generatedDiameter - Number(toolPath.materials.diameter)) > 0.01))) {
+                    writeStream.end();
+                    return sendMessage({ status: 'fail', value: 'Generated toolpath does not match the selected workpiece geometry. Regenerate the toolpath.' });
+                }
             }
 
             const gcodeGenerator = new GcodeGenerator();

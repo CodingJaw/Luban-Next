@@ -76,7 +76,7 @@ class CncParameters extends PureComponent {
         const isPen = activeToolDefinition?.settings?.tool_type?.default_value === 'pen';
         const spindleEnabled = !isPen && activeToolDefinition?.settings?.spindle_enabled?.default_value !== false;
         const spindleSpeed = isPen ? 0 : (activeToolDefinition?.settings?.spindle_speed?.default_value ?? 100);
-        const canDisableSpindle = isSVG && !isRotate;
+        const canDisableSpindle = isSVG;
 
         const gcodeDefinition = cloneDeep(CNC_DEFAULT_GCODE_PARAMETERS_DEFINITION);
         Object.keys(gcodeDefinition).forEach((key) => {

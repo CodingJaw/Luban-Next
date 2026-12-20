@@ -69,9 +69,8 @@ export function validatePenToolpath(path) {
     if (config.penPlotter !== true) {
         return;
     }
-    if (path.type !== 'vector' || path.materials?.isRotate
-        || !['path', 'outline', 'pocket'].includes(config.pathType)) {
-        throw new Error('Pen profiles support only flat vector On the Path, Outline or Fill.');
+    if (path.type !== 'vector' || !['path', 'outline', 'pocket'].includes(config.pathType)) {
+        throw new Error('Pen profiles support only vector On the Path, Outline or Fill.');
     }
     if (config.spindleEnabled !== false || config.spindleSpeed !== 0
         || config.enableTab || config.multiPassEnabled || config.multiPasses !== 1
@@ -82,5 +81,11 @@ export function validatePenToolpath(path) {
         || !Number.isFinite(config.safetyHeight) || config.safetyHeight <= 0
         || !Number.isFinite(config.stopHeight) || config.stopHeight < config.safetyHeight) {
         throw new Error('Invalid pen settings: spindle must be off, one pass, positive depth/width/spacing and safe lift heights.');
+    }
+    if (path.materials?.isRotate) {
+        const diameter = Number(path.materials.diameter);
+        if (!Number.isFinite(diameter) || diameter <= 0 || config.targetDepth >= diameter / 2) {
+            throw new Error('Rotary pen plotting requires a positive cylinder diameter and pen-down depth less than its radius.');
+        }
     }
 }
