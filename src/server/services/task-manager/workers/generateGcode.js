@@ -4,7 +4,7 @@ import path from 'path';
 
 import { pathWithRandomSuffix } from '../../../../shared/lib/random-utils';
 import { isNull } from '../../../../shared/lib/utils';
-import { buildCncToolChangeLines, cncToolsDiffer } from '../../../../shared/lib/cncToolChange';
+import { buildCncToolChangeLines } from '../../../../shared/lib/cncToolChange';
 import { getCncSpindleMetadata, validateCncSpindleOffToolpaths } from '../../../../shared/lib/cncSpindleSpeed';
 import { validatePenToolpath } from '../../../../shared/lib/penPlotter';
 import { GcodeGenerator } from '../../../lib/GcodeGenerator';
@@ -119,10 +119,6 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
             validateCncSpindleOffToolpaths(toolPaths);
         } catch (err) {
             return sendMessage({ status: 'fail', value: err.message });
-        }
-        // Do not invoke the existing tool-change pause/resume sequence in spindle-off jobs yet.
-        if (toolPaths.some(({ toolParams }) => cncToolsDiffer(toolPaths[0].toolParams, toolParams))) {
-            return sendMessage({ status: 'fail', value: 'Spindle-off jobs currently require the same tool for all toolpaths.' });
         }
     }
 

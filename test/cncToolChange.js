@@ -1,4 +1,7 @@
 import { test } from 'tape';
+import GcodeGenerator from '../src/server/lib/GcodeGenerator/GcodeGenerator';
+import { applyPenToolConfig } from '../src/shared/lib/penPlotter';
+import { validateCncSpindleOffToolpaths } from '../src/shared/lib/cncSpindleSpeed';
 
 require('ts-node').register({
     transpileOnly: true,
@@ -126,5 +129,45 @@ test('rotary tool change is refused', (t) => {
         ),
         /rotary/i
     );
+    t.end();
+});
+
+test('Different pen profiles use the existing CNC tool change with spindle off', (t) => {
+    const first = {
+        type: 'vector',
+        materials: { isRotate: false },
+        toolParams: { ...flat, definitionId: 'pen.black', definitionName: 'Black pen', toolDiameter: 0.5 },
+        gcodeConfig: { pathType: 'path', workSpeed: 900, jogSpeed: 1500, stepDown: 0.1 }
+    };
+    const second = {
+        ...first,
+        toolParams: { ...first.toolParams, definitionId: 'pen.red', definitionName: 'Red pen' },
+        gcodeConfig: { ...first.gcodeConfig }
+    };
+    applyPenToolConfig(first.gcodeConfig, first.toolParams, true);
+    applyPenToolConfig(second.gcodeConfig, second.toolParams, true);
+    t.doesNotThrow(() => validateCncSpindleOffToolpaths([first, second]));
+    t.equal(cncToolsDiffer(first.toolParams, second.toolParams), true);
+    t.deepEqual(buildCncToolChangeLines(first, first), []);
+    const change = buildCncToolChangeLines(first, second);
+    t.deepEqual(change, [
+        '; Tool change: Black pen -> Red pen',
+        '; Z offset 0 mm. Positive means the new tool is longer.',
+        'M600',
+        'G0 X0 Y0 F1500',
+        'G0 Z5 F1500',
+        'G1 Z0 F300',
+        'M600',
+        'G92 Z0',
+    ]);
+    const generator = new GcodeGenerator();
+    const toolPath = { data: [{ G: 90 }, { M: 3, P: 100 }, { G: 1, X: 10, Y: 20 }, { M: 5 }] };
+    const firstLines = generator.parseAsCNC(toolPath, first.gcodeConfig);
+    const secondLines = generator.parseAsCNC(toolPath, second.gcodeConfig);
+    const combined = [...firstLines, ...change, ...secondLines];
+    t.equal(firstLines[firstLines.length - 1], 'M5');
+    t.equal(secondLines[0], 'M5');
+    t.equal(combined.filter(line => /^M[34]\b/.test(line)).length, 0);
+    t.equal(combined.filter(line => line === 'M600').length, 2);
     t.end();
 });
