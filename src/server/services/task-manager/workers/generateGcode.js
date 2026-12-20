@@ -4,8 +4,8 @@ import path from 'path';
 
 import { pathWithRandomSuffix } from '../../../../shared/lib/random-utils';
 import { isNull } from '../../../../shared/lib/utils';
-import { buildCncToolChangeLines } from '../../../../shared/lib/cncToolChange';
-import { getCncSpindleMetadata } from '../../../../shared/lib/cncSpindleSpeed';
+import { buildCncToolChangeLines, cncToolsDiffer } from '../../../../shared/lib/cncToolChange';
+import { getCncSpindleMetadata, validateCncSpindleOffToolpaths } from '../../../../shared/lib/cncSpindleSpeed';
 import { validatePenToolpath } from '../../../../shared/lib/penPlotter';
 import { GcodeGenerator } from '../../../lib/GcodeGenerator';
 import logger from '../../../lib/logger';
@@ -98,7 +98,6 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
         return sendMessage({ status: 'fail', value: `Unsupported type: ${headType}` });
     }
 
-    // Spindle-off jobs currently support a single flat vector toolpath.
     const spindleDisabled = headType === 'cnc' && toolPaths.some((toolPath) => (
         toolPath.gcodeConfig?.penPlotter === true || toolPath.gcodeConfig?.spindleEnabled === false || toolPath.gcodeConfig?.spindleSpeed === 0
     ));
@@ -115,9 +114,16 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
             return sendMessage({ status: 'fail', value: err.message });
         }
     }
-    if (spindleDisabled && (toolPaths.length !== 1 || toolPaths[0].materials?.isRotate
-        || toolPaths[0].type !== 'vector' || !['path', 'outline', 'pocket'].includes(toolPaths[0].gcodeConfig?.pathType))) {
-        return sendMessage({ status: 'fail', value: 'Spindle-off jobs require one flat vector toolpath: On the Path, Outline or Fill.' });
+    if (spindleDisabled) {
+        try {
+            validateCncSpindleOffToolpaths(toolPaths);
+        } catch (err) {
+            return sendMessage({ status: 'fail', value: err.message });
+        }
+        // Do not invoke the existing tool-change pause/resume sequence in spindle-off jobs yet.
+        if (toolPaths.some(({ toolParams }) => cncToolsDiffer(toolPaths[0].toolParams, toolParams))) {
+            return sendMessage({ status: 'fail', value: 'Spindle-off jobs currently require the same tool for all toolpaths.' });
+        }
     }
 
     const suffix = headType === 'laser' ? '.nc' : '.cnc';
@@ -232,7 +238,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
             checkoutBoundingBoxIsNull(boundingBox);
         }
 
-        sendMessage({ status: 'progress', value: (i + 1) / toolPathFiles.length });
+        sendMessage({ status: 'progress', value: (i + 1) / toolPaths.length });
     }
 
     const { gcodeConfig, thumbnail } = toolPaths[0];

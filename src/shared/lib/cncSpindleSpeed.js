@@ -16,3 +16,15 @@ export function getCncSpindleMetadata(config, maxPowerNumber = 255) {
     }
     return { power, maxPower: power / 100 * maxPowerNumber };
 }
+
+// Spindle-off jobs currently use only flat vector toolpaths.
+export function validateCncSpindleOffToolpaths(toolPaths) {
+    for (const { gcodeConfig, materials, type } of toolPaths) {
+        if (getCncSpindleMetadata(gcodeConfig || {}).power !== 0) {
+            throw new Error('Do not combine spindle-on and spindle-off toolpaths in one job.');
+        }
+        if (materials?.isRotate || type !== 'vector' || !['path', 'outline', 'pocket'].includes(gcodeConfig?.pathType)) {
+            throw new Error('Spindle-off jobs require flat vector toolpaths: On the Path, Outline or Fill.');
+        }
+    }
+}

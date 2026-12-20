@@ -1,7 +1,7 @@
 import { test } from 'tape';
 import { applyPenToolConfig, preparePenProfile, validatePenToolpath } from '../src/shared/lib/penPlotter';
 import GcodeGenerator from '../src/server/lib/GcodeGenerator/GcodeGenerator';
-import { percentToRpm, rpmToPercent, getCncSpindleMetadata } from '../src/shared/lib/cncSpindleSpeed';
+import { percentToRpm, rpmToPercent, getCncSpindleMetadata, validateCncSpindleOffToolpaths } from '../src/shared/lib/cncSpindleSpeed';
 
 const toolPath = {
     headType: 'cnc',
@@ -107,5 +107,33 @@ test('Pen profile defaults and one-pass configuration', (t) => {
     t.throws(() => validatePenToolpath({ ...penPath, gcodeConfig: { ...config, targetDepth: 2 } }), /Invalid pen/);
     t.deepEqual(new GcodeGenerator().parseAsCNC(toolPath, { penPlotter: true, spindleEnabled: true, spindleSpeed: 100, workSpeed: 600 }),
         ['M5', 'G90', 'G1 X10.00 Y20.00 F600', 'M5', 'M5']);
+    t.end();
+});
+
+test('Multiple spindle-off vector toolpaths', (t) => {
+    const path = {
+        type: 'vector',
+        materials: { isRotate: false },
+        toolParams: { definitionId: 'same-tool', toolType: 'flat', toolDiameter: 0.5 },
+        gcodeConfig: { spindleEnabled: false, spindleSpeed: 100, pathType: 'path', workSpeed: 600 }
+    };
+    const outline = { ...path, gcodeConfig: { ...path.gcodeConfig, pathType: 'outline', workSpeed: 800 } };
+    const fill = { ...path, gcodeConfig: { ...path.gcodeConfig, pathType: 'pocket', spindleEnabled: true, spindleSpeed: 0 } };
+    t.doesNotThrow(() => validateCncSpindleOffToolpaths([path]));
+    t.doesNotThrow(() => validateCncSpindleOffToolpaths([path, outline, fill]));
+    t.doesNotThrow(() => validateCncSpindleOffToolpaths([fill, path]));
+    const generator = new GcodeGenerator();
+    const lines = [path, outline, fill].flatMap(({ gcodeConfig }) => generator.parseAsCNC(toolPath, gcodeConfig));
+    t.equal(lines.filter(line => /^M[34]\b/.test(line)).length, 0);
+    t.deepEqual(lines.filter(line => line.startsWith('G1')), [
+        'G1 X10.00 Y20.00 F600', 'G1 X10.00 Y20.00 F800', 'G1 X10.00 Y20.00 F600'
+    ]);
+    t.equal(lines[0], 'M5');
+    t.equal(lines[lines.length - 1], 'M5');
+    const on = { ...path, gcodeConfig: { ...path.gcodeConfig, spindleEnabled: true } };
+    t.throws(() => validateCncSpindleOffToolpaths([path, on]), /spindle-on and spindle-off/);
+    t.throws(() => validateCncSpindleOffToolpaths([on, path]), /spindle-on and spindle-off/);
+    t.throws(() => validateCncSpindleOffToolpaths([path, { ...path, type: 'image' }]), /flat vector/);
+    t.throws(() => validateCncSpindleOffToolpaths([path, { ...path, materials: { isRotate: true } }]), /flat vector/);
     t.end();
 });
