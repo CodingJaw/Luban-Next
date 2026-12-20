@@ -171,3 +171,14 @@ test('Different pen profiles use the existing CNC tool change with spindle off',
     t.equal(combined.filter(line => line === 'M600').length, 2);
     t.end();
 });
+
+test('Changing between pen and CNC bit requires a tool change even for the same profile ID', (t) => {
+    const cutting = { toolParams: flat, gcodeConfig: { spindleEnabled: true, spindleSpeed: 75 } };
+    const drawing = { ...cutting, gcodeConfig: { penPlotter: true, spindleEnabled: false, spindleSpeed: 0 } };
+    t.equal(cncToolsDiffer(cutting.toolParams, drawing.toolParams), false);
+    t.equal(buildCncToolChangeLines(cutting, drawing).filter(line => line === 'M600').length, 2);
+    t.equal(buildCncToolChangeLines(drawing, cutting).filter(line => line === 'M600').length, 2);
+    t.deepEqual(buildCncToolChangeLines(cutting, { ...cutting, gcodeConfig: { spindleEnabled: false } }), []);
+    t.deepEqual(buildCncToolChangeLines(drawing, drawing), []);
+    t.end();
+});

@@ -12,6 +12,7 @@ export type CncToolChangeToolPath = {
     toolParams?: CncToolParams;
     gcodeConfig?: {
         jogSpeed?: number;
+        penPlotter?: boolean;
     };
     materials?: {
         isRotate?: boolean;
@@ -105,7 +106,10 @@ export function buildCncToolChangeLines(
     previous: CncToolChangeToolPath,
     next: CncToolChangeToolPath
 ): string[] {
-    if (!cncToolsDiffer(previous?.toolParams, next?.toolParams)) {
+    // A pen and a rotating bit are different physical tools, even if a saved
+    // profile was edited in place and both paths have identical flat geometry.
+    const penTypeChanged = (previous?.gcodeConfig?.penPlotter === true) !== (next?.gcodeConfig?.penPlotter === true);
+    if (!penTypeChanged && !cncToolsDiffer(previous?.toolParams, next?.toolParams)) {
         return [];
     }
     if (previous?.materials?.isRotate || next?.materials?.isRotate) {

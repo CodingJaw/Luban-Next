@@ -131,8 +131,8 @@ test('Multiple spindle-off vector toolpaths', (t) => {
     t.equal(lines[0], 'M5');
     t.equal(lines[lines.length - 1], 'M5');
     const on = { ...path, gcodeConfig: { ...path.gcodeConfig, spindleEnabled: true } };
-    t.throws(() => validateCncSpindleOffToolpaths([path, on]), /spindle-on and spindle-off/);
-    t.throws(() => validateCncSpindleOffToolpaths([on, path]), /spindle-on and spindle-off/);
+    t.doesNotThrow(() => validateCncSpindleOffToolpaths([path, on]));
+    t.doesNotThrow(() => validateCncSpindleOffToolpaths([on, path]));
     t.throws(() => validateCncSpindleOffToolpaths([path, { ...path, type: 'image' }]), /flat vector/);
     t.throws(() => validateCncSpindleOffToolpaths([path, { ...path, materials: { isRotate: true } }]), /flat vector/);
     t.end();

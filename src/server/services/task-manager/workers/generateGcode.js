@@ -98,7 +98,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
         return sendMessage({ status: 'fail', value: `Unsupported type: ${headType}` });
     }
 
-    const spindleDisabled = headType === 'cnc' && toolPaths.some((toolPath) => (
+    const hasSpindleDisabled = headType === 'cnc' && toolPaths.some((toolPath) => (
         toolPath.gcodeConfig?.penPlotter === true || toolPath.gcodeConfig?.spindleEnabled === false || toolPath.gcodeConfig?.spindleSpeed === 0
     ));
     if (headType === 'cnc' && toolPaths.some(({ gcodeConfig }) => gcodeConfig?.spindleEnabled !== false
@@ -114,7 +114,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
             return sendMessage({ status: 'fail', value: err.message });
         }
     }
-    if (spindleDisabled) {
+    if (hasSpindleDisabled) {
         try {
             validateCncSpindleOffToolpaths(toolPaths);
         } catch (err) {
@@ -147,7 +147,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
             const toolPathFilePath = `${process.env.Tmpdir}/${toolPathFiles[j]}`;
             const data = fs.readFileSync(toolPathFilePath, 'utf8');
             const toolPathObj = JSON.parse(data);
-            if (spindleDisabled && toolPathObj.isRotate) {
+            if (hasSpindleDisabled && toolPathObj.isRotate) {
                 writeStream.end();
                 return sendMessage({ status: 'fail', value: 'Spindle-off jobs do not support rotary toolpaths.' });
             }
@@ -178,6 +178,12 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
                     return sendMessage({ status: 'fail', value: err.message || String(err) });
                 }
                 if (toolChangeLines.length > 0) {
+                    // The tool-change block runs before the next section's leading M5.
+                    // Stop a previously enabled spindle before pausing for a spindle-off tool.
+                    const previousSpindle = getCncSpindleMetadata(toolPaths[i - 1].gcodeConfig);
+                    if (previousSpindle.power > 0 && cncSpindle.power === 0) {
+                        toolChangeLines.unshift('M5');
+                    }
                     const toolChangeBlock = `\n\n${toolChangeLines.join('\n')}\n`;
                     writeStream.write(toolChangeBlock);
                     fileTotalLines += toolChangeLines.length + 2;
