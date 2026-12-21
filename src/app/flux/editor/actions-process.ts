@@ -706,6 +706,14 @@ export const processActions = {
     commitGenerateViewPath: headType => (dispatch, getState) => {
         const { toolPathGroup, materials, progressStatesManager } = getState()[headType];
 
+        const viewPathInfos = toolPathGroup.getCommitGenerateViewPathInfos({ materials });
+        if (!viewPathInfos || viewPathInfos.length === 0) {
+            // No material-removal toolpaths. Keep the generated line preview and G-code state.
+            toolPathGroup.clearMeshPreview();
+            dispatch(baseActions.updateState(headType, { simulationNeedToPreview: false }));
+            return;
+        }
+
         progressStatesManager.startProgress(PROCESS_STAGE.CNC_LASER_VIEW_PATH, [1, 1]);
         dispatch(
             baseActions.updateState(headType, {
@@ -714,12 +722,6 @@ export const processActions = {
                 progress: progressStatesManager.updateProgress(STEP_STAGE.CNC_LASER_GENERATING_VIEWPATH, 0.01)
             })
         );
-
-        const viewPathInfos = toolPathGroup.getCommitGenerateViewPathInfos({ materials });
-
-        if (!viewPathInfos || viewPathInfos.length === 0) {
-            return;
-        }
 
         controller.commitViewPathTask({
             taskId: uuid(),

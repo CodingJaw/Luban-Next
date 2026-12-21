@@ -659,7 +659,8 @@ class ToolPathGroup {
         const infos = [];
         const modelIds = [];
         for (const toolPath of this.toolPaths) {
-            if (toolPath.visible) {
+            // Pen strokes do not remove stock; their line toolpaths are already rendered.
+            if (toolPath.visible && toolPath.gcodeConfig?.penPlotter !== true) {
                 const taskInfos = toolPath.getSelectModelsAndToolPathInfo();
 
                 for (const taskInfo of taskInfos) {
