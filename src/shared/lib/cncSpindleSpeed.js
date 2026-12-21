@@ -22,9 +22,6 @@ export function validateCncSpindleOffToolpaths(toolPaths) {
     const isRotate = Boolean(toolPaths[0]?.materials?.isRotate);
     const diameter = Number(toolPaths[0]?.materials?.diameter);
     for (const { gcodeConfig, materials, type } of toolPaths) {
-        if (getCncSpindleMetadata(gcodeConfig || {}).power !== 0) {
-            throw new Error('Do not combine spindle-on and spindle-off toolpaths in one job.');
-        }
         if (type !== 'vector' || !['path', 'outline', 'pocket'].includes(gcodeConfig?.pathType)) {
             throw new Error('Spindle-off jobs require vector toolpaths: On the Path, Outline or Fill.');
         }
