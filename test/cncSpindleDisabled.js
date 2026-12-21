@@ -136,6 +136,10 @@ test('Multiple spindle-off vector toolpaths', (t) => {
     t.doesNotThrow(() => validateCncSpindleOffToolpaths([path, on]));
     t.doesNotThrow(() => validateCncSpindleOffToolpaths([on, path]));
     t.throws(() => validateCncSpindleOffToolpaths([path, { ...path, type: 'image' }]), /vector toolpaths/);
+    const relief = { ...on, type: 'sculpt', gcodeConfig: { ...on.gcodeConfig, pathType: 'relief' } };
+    t.doesNotThrow(() => validateCncSpindleOffToolpaths([path, relief]));
+    t.doesNotThrow(() => validateCncSpindleOffToolpaths([relief, path]));
+    t.throws(() => validateCncSpindleOffToolpaths([path, { ...relief, gcodeConfig: { ...relief.gcodeConfig, spindleEnabled: false } }]), /vector toolpaths/);
     t.throws(() => validateCncSpindleOffToolpaths([path, { ...path, materials: { isRotate: true } }]), /same flat or rotary/);
     t.end();
 });

@@ -182,3 +182,59 @@ test('Changing between pen and CNC bit requires a tool change even for the same 
     t.deepEqual(buildCncToolChangeLines(drawing, drawing), []);
     t.end();
 });
+
+test('Mixed milling and pen jobs preserve spindle state and tool-change pauses', (t) => {
+    const mill = {
+        type: 'vector',
+        materials: { isRotate: false },
+        toolParams: { ...flat, definitionId: 'mill.ball', definitionName: 'Ball End Mill', toolType: 'ball', toolDiameter: 2 },
+        gcodeConfig: { pathType: 'outline', workSpeed: 900, jogSpeed: 1500, spindleEnabled: true, spindleSpeed: 100 }
+    };
+    const black = {
+        ...mill,
+        toolParams: { ...flat, definitionId: 'pen.black', definitionName: 'Pen', toolDiameter: 0.5 },
+        gcodeConfig: { pathType: 'path', workSpeed: 900, jogSpeed: 1500, stepDown: 0.1 }
+    };
+    applyPenToolConfig(black.gcodeConfig, black.toolParams, true);
+    const red = {
+        ...black,
+        toolParams: { ...black.toolParams, definitionId: 'pen.red', definitionName: 'Pen red' },
+        gcodeConfig: { ...black.gcodeConfig, pathType: 'pocket' }
+    };
+    // Deliberately include spindle-start commands in the generated toolpath,
+    // as the native CNC generator does even for a pen.
+    const toolPath = {
+        data: [{ G: 90 }, { M: 3, P: 100 }, { G: 1, X: 10, Y: 20 }, { M: 5 }]
+    };
+    const generator = new GcodeGenerator();
+    const orders = [
+        { paths: [mill, black, red], powers: [100, 0, 0], changes: 2 },
+        { paths: [black, mill, red], powers: [0, 100, 0], changes: 2 },
+        { paths: [mill, black, black], powers: [100, 0, 0], changes: 1 },
+    ];
+    for (const { paths, powers, changes } of orders) {
+        t.doesNotThrow(() => validateCncSpindleOffToolpaths(paths));
+        const lines = paths.flatMap((item, i) => [
+            ...(i > 0 ? buildCncToolChangeLines(paths[i - 1], item) : []),
+            ...generator.parseAsCNC(toolPath, item.gcodeConfig)
+        ]);
+        let spindlePower = 0;
+        const drawingPowers = [];
+        for (const line of lines) {
+            if (/^M[34]\b/.test(line)) {
+                spindlePower = Number(line.match(/P(\d+)/)?.[1]);
+            } else if (line === 'M5') {
+                spindlePower = 0;
+            } else if (line === 'M600') {
+                t.equal(spindlePower, 0, 'Spindle command is off at each pause');
+            } else if (/^G1 X/.test(line)) {
+                drawingPowers.push(spindlePower);
+            }
+        }
+        t.deepEqual(drawingPowers, powers);
+        t.equal(lines.filter(line => line === 'M600').length, changes * 2);
+        t.equal(lines.filter(line => line === 'G92 Z0').length, changes);
+        t.equal(lines[lines.length - 1], 'M5');
+    }
+    t.end();
+});
