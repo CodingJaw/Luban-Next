@@ -162,7 +162,9 @@ function ToolPathFastConfigurations({ setEditingToolpath, headType, toolpath }) 
             return d.definitionId === toolParams.definitionId;
         });
         if (oldTooldefinition) {
-            activeToolDefinition = cloneDeep(oldTooldefinition);
+            if (headType === HEAD_CNC) {
+                activeToolDefinition = cloneDeep(oldTooldefinition);
+            }
             activeToolDefinition.definitionId = oldTooldefinition.definitionId;
             activeToolDefinition.name = oldTooldefinition.name;
             activeToolDefinition.category = oldTooldefinition.category;
@@ -323,7 +325,8 @@ function ToolPathFastConfigurations({ setEditingToolpath, headType, toolpath }) 
                 }
             };
             if (newToolPath.gcodeConfig.penPlotter) {
-                applyPenToolConfig(newToolPath.gcodeConfig, { ...newToolPath.toolParams }, true);
+                newToolPath.toolParams = { ...newToolPath.toolParams };
+                applyPenToolConfig(newToolPath.gcodeConfig, newToolPath.toolParams, true);
             }
             // todo merge 'updateGcodeConfig' and 'updateToolConfig' function
             if (currentToolDefinition.settings) {

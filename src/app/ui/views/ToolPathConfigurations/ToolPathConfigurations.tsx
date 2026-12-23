@@ -82,7 +82,9 @@ const ToolPathConfigurations: React.FC<ToolPathConfigurationsProps> = ({ toolpat
             return d.definitionId === toolParams.definitionId;
         });
         if (oldTooldefinition) {
-            activeToolDefinition = _.cloneDeep(oldTooldefinition);
+            if (headType === HEAD_CNC) {
+                activeToolDefinition = _.cloneDeep(oldTooldefinition);
+            }
             activeToolDefinition.definitionId = oldTooldefinition.definitionId;
             activeToolDefinition.name = oldTooldefinition.name;
             activeToolDefinition.category = oldTooldefinition.category;
