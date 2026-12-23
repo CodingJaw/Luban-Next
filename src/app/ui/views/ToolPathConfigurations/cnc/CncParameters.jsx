@@ -74,8 +74,8 @@ class CncParameters extends PureComponent {
         const isImage = type === TOOLPATH_TYPE_IMAGE;
         const isSculpt = type === TOOLPATH_TYPE_SCULPT;
         const isPen = activeToolDefinition?.settings?.tool_type?.default_value === 'pen';
-        const spindleEnabled = !isPen && activeToolDefinition?.settings?.spindle_enabled?.default_value !== false;
-        const spindleSpeed = isPen ? 0 : (activeToolDefinition?.settings?.spindle_speed?.default_value ?? 100);
+        const spindleEnabled = activeToolDefinition?.settings?.spindle_enabled?.default_value !== false;
+        const spindleSpeed = activeToolDefinition?.settings?.spindle_speed?.default_value ?? 100;
         const canDisableSpindle = isSVG;
 
         const gcodeDefinition = cloneDeep(CNC_DEFAULT_GCODE_PARAMETERS_DEFINITION);
@@ -343,7 +343,7 @@ class CncParameters extends PureComponent {
                             setCurrentValueAsProfile={this.props.setCurrentValueAsProfile}
                             isModel={isModel}
                         />
-                        {(activeToolDefinition?.settings?.spindle_enabled && activeToolDefinition?.settings?.spindle_speed) && (
+                        {(!isPen && activeToolDefinition?.settings?.spindle_enabled && activeToolDefinition?.settings?.spindle_speed) && (
                             <div className="margin-vertical-8">
                                 <label className="sm-parameter-row">
                                     <span className="sm-parameter-row__label">Enable spindle rotation</span>
@@ -351,7 +351,7 @@ class CncParameters extends PureComponent {
                                         type="checkbox"
                                         className="sm-parameter-row__checkbox"
                                         checked={spindleEnabled}
-                                        disabled={isPen || (!canDisableSpindle && spindleEnabled)}
+                                        disabled={!canDisableSpindle && spindleEnabled}
                                         onChange={(event) => {
                                             this.props.updateToolConfig('spindle_enabled', event.target.checked);
                                         }}

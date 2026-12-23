@@ -23,7 +23,7 @@ function SettingItem({ definitionKey, settings, isDefaultDefinition = false, onC
     if (!setting) {
         return null;
     }
-    if (isPen && ['angle', 'shaft_diameter'].includes(definitionKey)) {
+    if (isPen && ['angle', 'shaft_diameter', 'spindle_enabled', 'spindle_speed'].includes(definitionKey)) {
         return null;
     }
     if (managerType === HEAD_CNC && !isPen && ['safety_height', 'stop_height'].includes(definitionKey)) {
@@ -33,7 +33,7 @@ function SettingItem({ definitionKey, settings, isDefaultDefinition = false, onC
         return (
             <CncSpindleSpeed
                 value={setting.default_value}
-                disabled={isPen || settings.spindle_enabled?.default_value === false}
+                disabled={settings.spindle_enabled?.default_value === false}
                 onChange={(value) => onChangePresetSettings(definitionKey, value)}
             />
         );
@@ -207,7 +207,6 @@ function SettingItem({ definitionKey, settings, isDefaultDefinition = false, onC
                             // disabled={!isDefinitionEditable()}
                             type="checkbox"
                             checked={settingDefaultValue}
-                            disabled={isPen && definitionKey === 'spindle_enabled'}
                             onChange={(event) => onChangePresetSettings(definitionKey, event.target.checked)}
                         />
                     )}
